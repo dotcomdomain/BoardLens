@@ -6,6 +6,7 @@ const server = cp.spawn("java", [
   "-cp",
   "out/harness",
   "org.boardlens.app.Harness",
+  "--batches",
 ]);
 server.stderr.pipe(process.stderr);
 let searches = 0,
@@ -111,4 +112,12 @@ const api = new Function(
 )(Lens, document);
 require("readline")
   .createInterface({ input: server.stdout })
-  .on("line", api.engineMessage);
+  .on("line", (batch) => {
+    const lines = batch.split("|");
+    if (batch.startsWith("info ")) {
+      assert.equal(lines.length, 6);
+      assert(lines.at(-1).startsWith("bestmove "));
+      for (let i = 0; i < 5; i++) assert(lines[i].includes(" multipv " + (i+1) + " "));
+    }
+    api.engineMessage(lines.join("\n"));
+  });

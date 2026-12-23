@@ -33,9 +33,11 @@ final class Engine implements AutoCloseable {
                     int rank = line.charAt(at + 9) - '1';
                     if (rank >= 0 && rank < 5) lines[rank] = line;
                   } else if (line.startsWith("bestmove ")) {
-                    for (String pv : lines) if (pv != null) callback.accept(pv);
+                    // Deliver a completed search in one UI task and WebView call.
+                    StringBuilder batch = new StringBuilder();
+                    for (String pv : lines) if (pv != null) batch.append(pv).append('\n');
                     java.util.Arrays.fill(lines, null);
-                    callback.accept(line);
+                    callback.accept(batch.append(line).toString());
                   } else if (line.equals("uciok") || line.equals("readyok")) callback.accept(line);
                 }
               } catch (IOException ignored) {

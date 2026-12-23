@@ -102,3 +102,17 @@ node tests/performance.js
 The comparison checks grid coordinates and sample values for 30 rendered boards, then checks legal moves and resulting FENs from six deterministic games. The timing script reports the median of seven batches after two warmups. Grid search covers five themes in both orientations. Tracking and move tests use the opening position, e4 and e5, plus a separate rejected exchange. Move times include undoing the moves to restore the test position.
 
 These timings exclude screen capture, JPEG decoding, motion settling, engine search and drawing. Device-specific measurements are needed for overall latency and battery use. Stockfish search limits and image quality are unchanged.
+
+## Capture and engine timing
+
+After an idle period the first frame can be sampled immediately. While frames keep arriving, BoardLens checks motion at roughly 110 ms intervals. A changed position still needs 200 ms of stability. The last check can run at that deadline. At elevated temperatures the 230 ms sampling interval still applies.
+
+The ARM64 build uses Stockfish’s ARMv8 NEON path for sparse network inputs. Both Android builds use link-time optimization. A completed search delivers all available ranked lines and the best move in one WebView call.
+
+To compare two Linux host engine builds, run the following with two different executable paths.
+
+```sh
+python3 tests/search_speed.py /path/to/previous/libstockfish.so out/lib/host/libstockfish.so
+```
+
+This compares depth 11, three lines and one worker on three positions, alternating engine order. It checks the final principal variations, scores, node counts and best moves before reporting median times. Host results do not measure Android ARM64 speed.

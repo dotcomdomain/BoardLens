@@ -33,7 +33,17 @@ final class Motion {
     pending = false;
   }
 
+  private static final long SETTLE_MS = 200;
   private long changed;
+
+  // Charge the normal sampling interval from the last poll, not the next
+  // image notification. An idle board can therefore wake immediately.
+  long delay(long now, long lastPoll, boolean hot) {
+    if (hot) return 230;
+    long next = lastPoll + 110;
+    if (pending) next = Math.min(next, changed + SETTLE_MS);
+    return Math.max(0, next - now);
+  }
 
   void reset() {
     baselineMask = null;
@@ -77,7 +87,7 @@ final class Motion {
   }
 
   boolean settled(long now) {
-    if (!pending || now - changed < 200) return false;
+    if (!pending || now - changed < SETTLE_MS) return false;
     pending = false;
     return true;
   }

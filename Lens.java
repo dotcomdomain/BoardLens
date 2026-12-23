@@ -50,11 +50,13 @@ public class Lens extends Service {
   Image held;
   private final FramePixels pixels = new FramePixels();
   private Bitmap crop;
+
   private static final class JpegBuffer extends ByteArrayOutputStream {
     String encoded() {
       return Base64.encodeToString(buf, 0, count, Base64.NO_WRAP);
     }
   }
+
   private final JpegBuffer jpeg = new JpegBuffer();
   final Motion motion = new Motion();
   volatile Rect region;
@@ -83,9 +85,11 @@ public class Lens extends Service {
         if (!dead && ready && heat < 3) capture();
       };
 
-  void schedule() {
+  private long lastPoll = -110;
+
+  synchronized void schedule() {
     if (!dead && ready && heat < 3 && !sampler.hasCallbacks(sample))
-      sampler.postDelayed(sample, heat >= 2 ? 230 : 110);
+      sampler.postDelayed(sample, motion.delay(SystemClock.elapsedRealtime(), lastPoll, heat >= 2));
   }
 
   void watchReader() {
@@ -256,6 +260,7 @@ public class Lens extends Service {
   // Keep one buffer for a final settled sample when the compositor stops sending images.
   synchronized void capture() {
     if (dead || reader == null) return;
+    lastPoll = SystemClock.elapsedRealtime();
     try {
       Image newer = reader.acquireLatestImage();
       if (newer != null) {

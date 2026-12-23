@@ -248,7 +248,9 @@ function engineMessage(data) {
   } else if (data === "readyok") {
     status(heat >= 3 ? "Cooling" : "Find board");
     Lens.done();
-  } else info({ data });
+  } else {
+    for (const line of data.split("\n")) info({ data: line });
+  }
 }
 function variation(line, fen) {
   const board = new Chess(fen),
@@ -661,7 +663,7 @@ function frame(jpeg, x, y, cropped, epoch, enabled) {
 }
 function start() {
   logEvent("session", {
-    version: "1.8.6",
+    version: "1.8.7",
     checkpoint: !!saved,
     custom: !!cfg.fen,
     side: cfg.side,
