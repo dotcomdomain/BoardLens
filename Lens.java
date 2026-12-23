@@ -24,16 +24,47 @@ public class Lens extends Service {
     Main.viewing = visible;
     Lens service = activeService;
     if (service == null) return;
-    for (View v : new View[] {service.rank, service.bar})
-      if (v != null) v.setVisibility(visible ? View.GONE : View.VISIBLE);
+    if (!visible) service.resumeSettings();
+    service.rank.setVisibility(visible ? View.GONE : View.VISIBLE);
+    service.bar.setVisibility(visible ? View.GONE : View.VISIBLE);
     service.showArrows();
-    if (!visible) {
-      synchronized (service) {
-        service.force = true;
-        service.region = null;
-        service.wake();
-      }
+  }
+
+  // Leave MediaProjection and its virtual display alive. Old frames and UI
+  // callbacks must not repopulate the panel while settings are being applied.
+  private synchronized void resumeSettings() {
+    ready = false;
+    epoch++;
+    force = true;
+    region = sampled = null;
+    motion.reset();
+    wake();
+    state = null;
+    index = 0;
+    detailed = prefs.getInt("compact", 0) == 0;
+    configureBar();
+    refresh();
+    web.evaluateJavascript("window.applySettings && applySettings(" + epoch + ")", null);
+  }
+
+  private void configureBar() {
+    boolean nextAxis = prefs.getInt("horizontal", 0) == 1;
+    boolean enabled = prefs.getInt("bar", 0) == 0;
+    rank.inside = enabled && prefs.getInt("floating", 0) == 0;
+    boolean floating = enabled && !rank.inside;
+    if (bar.getParent() != null && (!floating || nextAxis != horizontal)) {
+      wm.removeViewImmediate(bar);
+      bar = new Bar();
     }
+    horizontal = nextAxis;
+    if (floating && bar.getParent() == null)
+      add(
+          bar,
+          dp(horizontal ? 200 : 40),
+          dp(horizontal ? 36 : 166),
+          dp(8),
+          Math.max(dp(34), height - dp(horizontal ? 100 : 222)),
+          false);
   }
 
   boolean notified;
@@ -47,7 +78,8 @@ public class Lens extends Service {
   HandlerThread frames;
   WebView web;
   volatile boolean ready, dead;
-  Engine engine;
+  volatile Engine engine;
+  volatile int engineId;
   Handler sampler;
   Image held;
   private final FramePixels pixels = new FramePixels();
@@ -200,21 +232,11 @@ public class Lens extends Service {
       add(arrows, -1, -1, 0, 0, true);
       showArrows();
       detailed = prefs.getInt("compact", 0) == 0;
-      horizontal = prefs.getInt("horizontal", 0) == 1;
       rank = new MovePanel();
       int rw = dp(detailed ? Hud.STATUS : Hud.MINI);
       add(rank, rw, dp(50), width - rw - dp(12), dp(46), false);
       bar = new Bar();
-      boolean enabled = prefs.getInt("bar", 0) == 0;
-      rank.inside = enabled && prefs.getInt("floating", 0) == 0;
-      if (enabled && !rank.inside)
-        add(
-            bar,
-            dp(horizontal ? 200 : 40),
-            dp(horizontal ? 36 : 166),
-            dp(8),
-            Math.max(dp(34), height - dp(horizontal ? 100 : 222)),
-            false);
+      configureBar();
       web = new WebView(this);
       web.getSettings().setJavaScriptEnabled(true);
       web.getSettings().setAllowFileAccess(false);
@@ -239,35 +261,6 @@ public class Lens extends Service {
               return new WebResourceResponse("text/plain", "UTF-8", null);
             }
           });
-      boolean custom = prefs.getInt("manualCores", 0) == 1;
-      cores =
-          new CorePlan(
-              CorePlan.available(), coreId -> custom ? prefs.getInt("core" + coreId, 0) : 0);
-      if (custom && cores.spec.isEmpty())
-        Toast.makeText(
-                this, "Selected cores unavailable. Using automatic CPU control.", Toast.LENGTH_LONG)
-            .show();
-      engine =
-          new Engine(
-              getApplicationInfo().nativeLibraryDir,
-              cores.spec,
-              line ->
-                  main.post(
-                      () -> {
-                        if (line.equals("affinity unavailable")) {
-                          if (!dead && !notified)
-                            Toast.makeText(
-                                    this,
-                                    "Android chose the cores. Worker limits still apply.",
-                                    Toast.LENGTH_LONG)
-                                .show();
-                          notified = true;
-                          return;
-                        }
-                        if (!dead)
-                          web.evaluateJavascript(
-                              "engineMessage(" + JSONObject.quote(line) + ")", null);
-                      }));
       power = getSystemService(PowerManager.class);
       heat = power.getCurrentThermalStatus();
       power.addThermalStatusListener(listener);
@@ -281,6 +274,52 @@ public class Lens extends Service {
       stopSelf();
     }
     return START_NOT_STICKY;
+  }
+
+  // Called on the WebView bridge thread. Only per-worker limits and CPU
+  // affinity live in the process environment. Other limits use UCI.
+  private synchronized void configureEngine() throws IOException {
+    if (dead) return;
+    boolean custom = prefs.getInt("manualCores", 0) == 1;
+    CorePlan next =
+        new CorePlan(CorePlan.available(), coreId -> custom ? prefs.getInt("core" + coreId, 0) : 0);
+    if (engine != null && cores.spec.equals(next.spec)) return;
+    if (custom && next.spec.isEmpty())
+      main.post(
+          () ->
+              Toast.makeText(
+                      this,
+                      "Selected cores unavailable. Using automatic CPU control.",
+                      Toast.LENGTH_LONG)
+                  .show());
+    final int id = engineId + 1;
+    Engine replacement =
+        new Engine(
+            getApplicationInfo().nativeLibraryDir,
+            next.spec,
+            line ->
+                main.post(
+                    () -> {
+                      if (dead || id != engineId) return;
+                      if (line.equals("affinity unavailable")) {
+                        if (!dead && !notified)
+                          Toast.makeText(
+                                  this,
+                                  "Android chose the cores. Worker limits still apply.",
+                                  Toast.LENGTH_LONG)
+                              .show();
+                        notified = true;
+                        return;
+                      }
+                      if (!dead)
+                        web.evaluateJavascript(
+                            "engineMessage(" + JSONObject.quote(line) + "," + id + ")", null);
+                    }));
+    Engine previous = engine;
+    engineId = id;
+    engine = replacement;
+    cores = next;
+    if (previous != null) previous.close();
   }
 
   // Keep one buffer for a final settled sample when the compositor stops sending images.
@@ -384,7 +423,7 @@ public class Lens extends Service {
 
     @JavascriptInterface
     public void command(String cmd) {
-      if (!dead) engine.send(cmd);
+      if (!dead && engine != null) engine.send(cmd);
     }
 
     @JavascriptInterface
@@ -468,7 +507,8 @@ public class Lens extends Service {
     }
 
     @JavascriptInterface
-    public void remember(String checkpoint) {
+    public void remember(String checkpoint, int version) {
+      if (version != epoch || Main.viewing) return;
       if (!dead && prefs.getInt("forget", 0) == 0 && checkpoint.length() < 64000)
         prefs.edit().putString("checkpoint", checkpoint).apply();
     }
@@ -477,24 +517,33 @@ public class Lens extends Service {
     public String config() {
       JSONObject settings = new JSONObject(prefs.getAll());
       try {
+        configureEngine();
+        if (dead) return "{}";
+        settings.put("engineId", engineId);
         settings.put("workers", cores.threads);
         settings.put("perCore", !cores.spec.isEmpty());
+      } catch (IOException error) {
+        Log.e("BoardLens", "Cannot start engine", error);
+        return "{\"engineError\":true}";
       } catch (JSONException ignored) {
       }
       return settings.toString();
     }
 
     @JavascriptInterface
-    public void done() {
-      ready = true;
-      schedule();
+    public void done(int version) {
+      synchronized (Lens.this) {
+        if (dead || version != epoch) return;
+        ready = true;
+        schedule();
+      }
     }
 
     @JavascriptInterface
-    public void show(String json) {
+    public void show(String json, int version) {
       main.post(
           () -> {
-            if (dead) return;
+            if (dead || version != epoch || Main.viewing) return;
             try {
               state = new JSONObject(json);
               if (state.optBoolean("reset")) index = 0;

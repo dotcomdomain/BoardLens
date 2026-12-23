@@ -227,7 +227,19 @@ public class Main extends Activity {
 
     @JavascriptInterface
     public void forget() {
-      prefs.edit().remove("checkpoint").apply();
+      prefs
+          .edit()
+          .remove("checkpoint")
+          .putLong("forgetRevision", System.currentTimeMillis())
+          .apply();
+    }
+
+    @JavascriptInterface
+    public void returnToBoard() {
+      ui.post(
+          () -> {
+            if (Lens.running && !isFinishing() && !isDestroyed()) moveTaskToBack(true);
+          });
     }
 
     @JavascriptInterface
@@ -348,7 +360,7 @@ public class Main extends Activity {
                     return;
                   }
                   String header =
-                      "BoardLens 1.8.8 | Android API "
+                      "BoardLens 1.8.9 | Android API "
                           + Build.VERSION.SDK_INT
                           + (req == 13
                               ? " | Failed scans JSON array | screen cells in row order from top"

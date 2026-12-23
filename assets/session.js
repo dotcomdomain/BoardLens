@@ -1,5 +1,5 @@
-const cfg = JSON.parse(Lens.config()),
-  game = new Chess();
+let cfg = JSON.parse(Lens.config());
+const game = new Chess();
 const canvas = document.createElement("canvas"),
   ctx = canvas.getContext("2d", { willReadFrequently: true });
 let g,
@@ -138,7 +138,7 @@ function applyCorrection(raw, im, found, obs) {
   return true;
 }
 function send(data) {
-  Lens.show(JSON.stringify(data));
+  Lens.show(JSON.stringify(data), generation);
 }
 function status(s) {
   logEvent("status", { status: s });
@@ -210,7 +210,7 @@ function position() {
   const mine = game.turn() === (model.flip ? "b" : "w"),
     limits = mine ? budget() : { ...budget(), count: 1 },
     fen = game.fen();
-  const key = JSON.stringify([fen, model.flip, limits]);
+  const key = JSON.stringify([fen, model.flip, limits, !!cfg.bar]);
   if (game.game_over()) {
     result = {
       status: game.in_checkmate() ? "Checkmate" : "Draw",
@@ -245,14 +245,15 @@ function run() {
   Lens.command("position fen " + search.fen);
   Lens.command("go movetime " + time + " depth " + depth);
 }
-function engineMessage(data) {
+function engineMessage(data, id = cfg.engineId) {
+  if (id !== cfg.engineId) return;
   if (data === "failed") return status("Engine error");
   if (data === "uciok") {
     Lens.command("setoption name Hash value 8");
     Lens.command("isready");
   } else if (data === "readyok") {
-    status(heat >= 3 ? "Cooling" : "Find board");
-    Lens.done();
+    engineReady = true;
+    resumeCapture();
   } else {
     for (const line of data.split("\n")) info({ data: line });
   }
@@ -380,7 +381,7 @@ function remember() {
   if (recent.size > 32) recent.delete(recent.keys().next().value);
   confirmed = next;
   saved = next;
-  if (!cfg.forget) Lens.remember(JSON.stringify(next));
+  if (!cfg.forget) Lens.remember(JSON.stringify(next), generation);
 }
 function acquire(im, found, obs) {
   rejection = "";
@@ -638,6 +639,7 @@ function processImage(im, x = 0, y = 0, cropped = false) {
   }
 }
 function frame(jpeg, x, y, cropped, epoch, enabled) {
+  if (epoch !== generation) return;
   logging = !!enabled;
   const img = new Image();
   img.onerror = () => {
@@ -668,29 +670,81 @@ function frame(jpeg, x, y, cropped, epoch, enabled) {
 }
 function start() {
   logEvent("session", {
-    version: "1.8.8",
+    version: "1.8.9",
     checkpoint: !!saved,
     custom: !!cfg.fen,
     side: cfg.side,
     turn: cfg.turn,
   });
-  if (
-    cfg.fen &&
-    (!game.load(cfg.fen) ||
-      !game.fen().split(" ")[0].includes("K") ||
-      !game.fen().split(" ")[0].includes("k"))
-  )
-    return status("Invalid FEN");
   heat = Lens.temperature();
+  if (cfg.engineError) return status("Engine error");
+  if (cfg.fen) game.load(cfg.fen);
   Lens.command("uci");
 }
-let generation = Lens.generation();
+let generation = Lens.generation(),
+  engineReady = false;
+function resumeCapture() {
+  if (cfg.engineError) return status("Engine error");
+  if (!engineReady) return;
+  if (cfg.fen) {
+    const initial = new Chess();
+    if (
+      !initial.load(cfg.fen) ||
+      !identities(initial).includes("K") ||
+      !identities(initial).includes("k")
+    )
+      return status("Invalid FEN");
+  }
+  status(heat >= 3 ? "Cooling" : "Find board");
+  Lens.done(generation);
+}
 function boardResize(epoch) {
   generation = epoch;
   cancel();
   g = null;
-  status("Find board");
-  Lens.done();
+  lastStatus = "";
+  resumeCapture();
+}
+
+// Settings are saved on input. Apply one coherent snapshot on leaving the
+// settings activity, before accepting a frame from the new generation.
+function applySettings(epoch) {
+  generation = epoch;
+  cancel();
+  const old = cfg;
+  cfg = JSON.parse(Lens.config());
+  logging = !!cfg.diagnostics;
+  heat = Lens.temperature();
+  lastStatus = "";
+  visible = false;
+  model = g = null;
+  result = {};
+  const resetBoard =
+    (cfg.fen || "") !== (old.fen || "") ||
+    (cfg.side || 0) !== (old.side || 0) ||
+    (cfg.turn || 0) !== (old.turn || 0) ||
+    cfg.forgetRevision !== old.forgetRevision;
+  if (resetBoard) {
+    saved = confirmed = null;
+    recent.clear();
+    bank = {};
+    estimated = false;
+    lastSaved = "";
+    game.reset();
+    if (cfg.fen) game.load(cfg.fen);
+  }
+  if (!!cfg.forget !== !!old.forget) lastSaved = "";
+  // A new worker process has its own UCI state. Stale callbacks are tagged
+  // with the previous engine ID and cannot finish the new search.
+  if (cfg.engineId !== old.engineId || old.engineError) {
+    busy = engineReady = false;
+    search = null;
+    lines = [];
+    activeWorkers = 1;
+    cache.clear();
+    if (!cfg.engineError) Lens.command("uci");
+  }
+  resumeCapture();
 }
 start();
 function rescan() {

@@ -4,7 +4,7 @@
 
 ## Settings
 
-The Overlay tab previews how arrows, the move panel and the score bar look together. Tap the preview to cycle through sample moves. The example position and statistics are illustrative. Engine controls power and search limits. Board controls orientation, saved positions and the optional FEN. Changes save automatically and take effect when you start a session. The help button opens a short guide. Settings from older releases map to their equivalent slider values.
+The Overlay tab previews how arrows, the move panel and the score bar look together. Tap the preview to cycle through sample moves. The example position and statistics are illustrative. Engine controls power and search limits. Board controls orientation, saved positions and the optional FEN. Changes save automatically. During capture, tap **Return to board** or switch back to the chess app. BoardLens applies your settings together and checks the visible board again without asking you to share the screen again. Changing the active cores or their individual limits replaces only the Stockfish process. The help button opens a short guide. Settings from older releases map to their equivalent slider values.
 
 Engine → CPU control → Per core shows the logical CPUs Android makes available to BoardLens. A slider at Off skips that core. Each selected CPU gets one search worker and an independent 10–100% CPU time target. Two cores at 50% can use about as much CPU time as one at 100%. These controls apply only to Stockfish search. Android can restrict or override CPU affinity. If a worker cannot bind, the app shows a notice and maintains its time budget. If CPU IDs are unavailable, use Automatic. Battery saver and thermal warnings reduce analysis to one worker with the stricter of the selected and thermal limits.
 
@@ -26,7 +26,7 @@ A corrected position has no castling or en passant rights and starts with reset 
 
 ## Diagnostic reports
 
-Under Board → Diagnostics, enable Record board scans before starting a session. Reproduce the issue and tap the failure message once or twice. Stop the overlay and switch logging off. Choose Export log to save a text file using Android's file picker. Review it before attaching it to a bug report. Clear log asks for confirmation before removing the local copy.
+Under Board → Diagnostics, enable Record board scans and return to your chess app. Reproduce the issue and tap the failure message once or twice. Stop the overlay and switch logging off. Choose Export log to save a text file using Android's file picker. Review it before attaching it to a bug report. Clear log asks for confirmation before removing the local copy.
 
 Detailed logging is off by default. Two rotating local files retain up to 384 KiB combined across restarts. The text includes timestamps, scan geometry, square statistics, candidate positions, engine inputs and results, and failure details. It excludes screenshots, pixel buffers and raw templates. Square indexes run from 0 at the screen's top left to 63 at bottom right. Each inkDarkLight triple is scaled by 1000. On rejected boards, prediction and confidence describe the neural classifier and template describes the saved match. These can disagree. Diagnostic logging adds extra processing on failed reads.
 
@@ -36,7 +36,7 @@ BoardLens checks strong color conflicts between piece templates and the classifi
 
 Auto keeps the established board orientation during recovery. A recognized new opening or an explicit side setting can change it. After an incorrect older save, set Your pieces to the correct color and forget the old position. A weak label on an unchanged square or a queen mistaken for a second king can be resolved if the full board agrees with a saved position or a legal continuation. Promotions default to queens. Use the correction editor for underpromotions.
 
-Remember position is enabled by default. BoardLens stores the most recent six-field FEN, orientation, recovery settings and small numerical piece templates in private preferences. A restart checks the visible pieces before restoring the position. If the board advanced during the break, the app also tries matching up to two legal plies. The full move history and threefold repetition history are not persisted. Versions through 1.2 did not save positions. To clear the saved data, stop capture and choose Forget saved position, or disable Remember position.
+Remember position is enabled by default. BoardLens stores the most recent six-field FEN, orientation, recovery settings and small numerical piece templates in private preferences. A restart checks the visible pieces before restoring the position. If the board advanced during the break, the app also tries matching up to two legal plies. The full move history and threefold repetition history are not persisted. Versions through 1.2 did not save positions. Choose Forget saved position to discard the current checkpoint. Disable Remember position to prevent future saves.
 
 With no matching checkpoint, BoardLens tries the opening position, then identifies individual pieces with local templates and a small quantized classifier. The classifier runs only during acquisition or recovery. Normal moves use the original occupancy tracker. The ≈ mark indicates a reconstructed position with incomplete history. A new reconstruction assumes the bottom side is to move unless a check forces the other turn. Use “Who moves first?” to override that assumption. It starts with no castling or en passant rights and reset counters. For ambiguous endgames, choose the bottom side manually. To specify exact rights, use a FEN.
 
@@ -65,7 +65,7 @@ The stricter cap wins. The session keeps up to 96 results in memory keyed by pos
 
 The grid detector looks for a high-contrast square checkerboard spanning at least about half of the shorter screen dimension. The vision model is an on-device nearest-neighbor classifier calibrated from the known starting occupancy. It measures foreground coverage, brightness and darkness per square. Auto orientation compares the colors of the two armies. It cannot identify the account owner or infer castling rights from pixels. Legal move tracking supplies piece identities. It can recover up to two plies between frames and assumes queen promotions when tracking. Undo, board flips, underpromotions, rapid play or animations may lose sync. Some themes, protected windows, floating controls covering pieces, or 3D boards can prevent recognition.
 
-Find board means no grid was located. Check board hides recommendations when recognition is uncertain. Move controls off the board and tap Check board to rescan, or restart with the current FEN. Settings apply at session start.
+Find board means no grid was located. Check board hides recommendations when recognition is uncertain. Move controls off the board and tap Check board to rescan, or enter the current FEN in Board → Custom position and return to the board.
 
 ## Build
 

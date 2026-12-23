@@ -477,6 +477,23 @@
         gap: 9px;
         justify-content: center;
       }
+      .sessionActions {
+        display: flex;
+        gap: 12px;
+      }
+      .sessionActions .action {
+        flex: 1;
+        min-width: 0;
+      }
+      .sessionActions .action:disabled {
+        opacity: 0.5;
+      }
+      @media (max-width: 374px) {
+        .sessionActions .action {
+          font-size: 14px;
+          gap: 4px;
+        }
+      }
       .action.stop {
         background: #472731;
         color: #ffb6be;
@@ -629,7 +646,10 @@
         </div>
       </main>
       <footer>
-        <button class="action" id="launch"></button>
+        <div class="sessionActions">
+          <button class="action" id="launch"></button>
+          <button class="action" id="returnBoard" hidden>Return to board</button>
+        </div>
         <p id="note"></p>
       </footer>
     </div>

@@ -28,5 +28,6 @@ java -ea -cp out/harness org.boardlens.app.LogCheck
 java -Djava.awt.headless=true -ea -cp out/harness org.boardlens.app.DrawCheck
 java -ea -cp out/harness org.boardlens.app.Flicker
 java -ea -cp out/harness org.boardlens.app.CoreCheck
+node tests/live-settings.js
 node tests/session.js
 node tests/session.js --hidden-bar

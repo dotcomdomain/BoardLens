@@ -21,6 +21,7 @@ win.Controls = {
   save: (k, v) => (state[k] = v),
   fen: (v) => (state.fen = v),
   toggle: () => (state.pressed = true),
+  returnToBoard: () => (state.returned = true),
   exportLog: () => (state.exported = true),
   clearLog: () => (state.cleared = true),
   forget: () => (state.forgot = true),
@@ -147,10 +148,19 @@ move("fen", "abc");
 assert(find("launch").disabled);
 find("fen").closest("details").open = true;
 click("Clear FEN");
+assert(find("returnBoard").hidden);
 click("Start overlay");
 assert(state.pressed);
 win.syncStatus(true, true, 0);
 assert.equal(find("launch").textContent, "Stop overlay");
+assert(!find("returnBoard").hidden);
+move("fen", "8/8/8/8/8/8/8/8 w - - 0 1");
+assert(find("returnBoard").disabled);
+assert(!find("launch").disabled);
+move("fen", "");
+state.pressed = false;
+click("Return to board");
+assert(state.returned && !state.pressed);
 console.log("Settings interactions and preset migration passed");
 
 const example = {

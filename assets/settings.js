@@ -697,8 +697,12 @@ function refresh() {
     (nr === 1 ? "move." : "moves.");
   erase.hidden = !!settings.forget;
   const none = per && !chosen.length && !saver;
+  const text = fen.value.trim();
   const invalid =
-    fen.value.trim() && fen.value.trim().split(/\s+/).length !== 6;
+    text &&
+    (!new Chess().validate_fen(text).valid ||
+      !text.split(" ")[0].includes("K") ||
+      !text.split(" ")[0].includes("k"));
   const msg = none
     ? "Select a core in Engine or use Automatic"
     : invalid
@@ -707,7 +711,8 @@ function refresh() {
   const launch = $("launch");
   launch.classList.toggle("stop", active);
   launch.disabled = !active && !!msg;
-  launch.style.opacity = launch.disabled ? 0.5 : 1;
+  $("returnBoard").hidden = !active;
+  $("returnBoard").disabled = !!msg;
   launch.innerHTML =
     svg(
       active
@@ -722,7 +727,7 @@ function refresh() {
   $("pill").textContent = active ? "On" : "Off";
   $("pill").classList.toggle("active", active);
   $("note").textContent = active
-    ? "Restart the overlay to apply changes."
+    ? msg || "Changes apply when you return to the board."
     : msg ||
       (!allowed
         ? "Allow BoardLens to appear over other apps."
@@ -742,6 +747,7 @@ function syncStatus(on, granted, horizontal, compact = settings.compact) {
   settings.compact = compact;
   refresh();
 }
+$("returnBoard").onclick = () => bridge?.returnToBoard();
 $("launch").onclick = () => bridge?.toggle();
 $("help").onclick = () => {
   $("guide").hidden = false;
