@@ -1,6 +1,8 @@
 const fs = require("fs"),
   cp = require("child_process"),
   assert = require("node:assert/strict");
+const hiddenBar = process.argv.includes("--hidden-bar");
+const expectedSearches = hiddenBar ? 2 : 3;
 const server = cp.spawn("java", [
   "-ea",
   "-cp",
@@ -35,7 +37,7 @@ function crop(im) {
 const Lens = {
   generation: () => 0,
   remember: () => {},
-  config: () => "{}",
+  config: () => JSON.stringify({ bar: hiddenBar ? 1 : 0 }),
   temperature: () => 0,
   command(line) {
     if (line.startsWith("go ")) searches++;
@@ -55,7 +57,11 @@ const Lens = {
       assert(line.depth > 0 && line.nodes > 0 && line.nps > 0);
       assert(line.san.length > 0 && line.san.length <= 4);
     }
-    assert(Number.isFinite(last.score));
+    if (step === 1 && hiddenBar) {
+      assert.equal(last.status, "Waiting");
+      assert.equal(last.score, undefined);
+      assert.equal(searches, 1);
+    } else assert(Number.isFinite(last.score));
     assert.equal(last.moves.length, step === 1 ? 0 : 5);
     step++;
     if (step < 3)
@@ -64,9 +70,9 @@ const Lens = {
   },
 };
 function verify() {
-  assert.equal(searches, 3);
+  assert.equal(searches, expectedSearches);
   api.processImage(crop(image(2)), 0, 301, true);
-  assert.equal(searches, 3);
+  assert.equal(searches, expectedSearches);
   api.processImage(
     { width: 640, height: 640, data: Buffer.alloc(640 * 640 * 4) },
     0,
@@ -78,17 +84,35 @@ function verify() {
   next.data.copyWithin(0, 2560 * 100);
   api.processImage(next);
   assert(Math.abs(last.y - 201) < 3);
-  assert.equal(searches, 3);
+  assert.equal(searches, expectedSearches);
   api.thermal(3);
   assert.equal(last.status, "Cooling");
   api.thermal(0);
   api.processImage(next);
   assert.equal(last.moves.length, 5);
-  assert.equal(searches, 3);
-  Object.assign(api.cfg,{perCore:true, workers:2, millis:1300, plies:19, lines:4});
-  assert.deepEqual(api.budget(),{workers:2,time:1300,count:4,depth:19,cpu:100});
+  assert.equal(searches, expectedSearches);
+  Object.assign(api.cfg, {
+    perCore: true,
+    workers: 2,
+    millis: 1300,
+    plies: 19,
+    lines: 4,
+  });
+  assert.deepEqual(api.budget(), {
+    workers: 2,
+    time: 1300,
+    count: 4,
+    depth: 19,
+    cpu: 100,
+  });
   api.cfg.saver = 1;
-  assert.deepEqual(api.budget(), { workers:1, time: 400, count: 3, depth: 10, cpu: 30 });
+  assert.deepEqual(api.budget(), {
+    workers: 1,
+    time: 400,
+    count: 3,
+    depth: 10,
+    cpu: 30,
+  });
   api.thermal(2);
   assert.deepEqual(api.budget(), {
     workers: 1,
@@ -115,9 +139,11 @@ require("readline")
   .on("line", (batch) => {
     const lines = batch.split("|");
     if (batch.startsWith("info ")) {
-      assert.equal(lines.length, 6);
+      const expectedLines = step === 1 ? 1 : 5;
+      assert.equal(lines.length, expectedLines + 1);
       assert(lines.at(-1).startsWith("bestmove "));
-      for (let i = 0; i < 5; i++) assert(lines[i].includes(" multipv " + (i+1) + " "));
+      for (let i = 0; i < expectedLines; i++)
+        assert(lines[i].includes(" multipv " + (i + 1) + " "));
     }
     api.engineMessage(lines.join("\n"));
   });

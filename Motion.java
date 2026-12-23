@@ -38,10 +38,12 @@ final class Motion {
 
   // Charge the normal sampling interval from the last poll, not the next
   // image notification. An idle board can therefore wake immediately.
-  long delay(long now, long lastPoll, boolean hot) {
+  long delay(long now, long lastPoll, boolean hot, long scanAfter) {
     if (hot) return 230;
     long next = lastPoll + 110;
-    if (pending) next = Math.min(next, changed + SETTLE_MS);
+    // Poll for new motion at the normal cadence. Only shorten a poll when
+    // both the stability window and the discovery cooldown will be over.
+    if (pending) next = Math.min(next, Math.max(changed + SETTLE_MS, scanAfter));
     return Math.max(0, next - now);
   }
 

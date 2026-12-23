@@ -8,14 +8,26 @@ public class Harness {
     Motion motion = new Motion();
     ByteBuffer buf = ByteBuffer.allocate(100 * 100 * 4);
     motion.update(buf, 400, 20, 20, 64, 64, 0);
-    assert motion.delay(0, 0, false) == 110;
-    assert motion.delay(110, 110, false) == 90;
-    assert motion.delay(110, 110, true) == 230;
+    assert motion.delay(0, 0, false, 0) == 110;
+    assert motion.delay(110, 110, false, 0) == 90;
+    assert motion.delay(110, 110, true, 0) == 230;
+    // A stationary screen during discovery backoff used to poll with zero delay
+    // for the remaining 1.8 seconds. No poll should spin or miss the deadline.
+    long poll = 0;
+    while (poll < 2000) {
+      long delay = motion.delay(poll, poll, false, 2000);
+      assert delay == Math.min(110, 2000 - poll);
+      if (delay <= 0) throw new AssertionError("busy loop");
+      poll += delay;
+    }
+    assert poll == 2000;
+    assert motion.delay(110, 110, false, 125) == 90;
+    assert motion.delay(110, 110, true, 2000) == 230;
     assert !motion.settled(199);
     assert motion.settled(200);
     assert !motion.settled(600);
-    assert motion.delay(600, 200, false) == 0;
-    assert motion.delay(600, 570, false) == 80;
+    assert motion.delay(600, 200, false, 0) == 0;
+    assert motion.delay(600, 570, false, 0) == 80;
     for (int i = 0; i < 4000; i++) buf.put(i, (byte) 255);
     motion.update(buf, 400, 20, 20, 64, 64, 700);
     assert !motion.settled(1000);
