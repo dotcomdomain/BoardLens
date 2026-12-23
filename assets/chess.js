@@ -1277,6 +1277,39 @@ var Chess = function(fen) {
       return reset()
     },
 
+    // BoardLens: read occupancy without constructing 64 public piece objects.
+    colors: function() {
+      var result = ''
+      for (var i = 0; i < 120; i++) {
+        if (i & 0x88) { i += 7; continue }
+        result += board[i] ? board[i].color : '-'
+      }
+      return result
+    },
+
+    // Probe only legal moves from changed squares, in normal generator order.
+    // The opponent cannot restore our color on a vacated square in one reply.
+    // Visitors may nest. Never expose the internal move or leave a probe applied.
+    visitChanged: function(seen, visit) {
+      var us = turn
+      var candidates = generate_moves({legal: false})
+      for (var i = 0; i < candidates.length; i++) {
+        var m = candidates[i]
+        var from = (m.from >> 4) * 8 + (m.from & 7)
+        if (seen[from] === us || (m.promotion && m.promotion !== QUEEN)) continue
+        make_move(m)
+        try {
+          if (!king_attacked(us) && visit({
+            from: algebraic(m.from), to: algebraic(m.to),
+            captured: m.captured, promotion: m.promotion
+          })) return true
+        } finally {
+          undo_move()
+        }
+      }
+      return false
+    },
+
     moves: function(options) {
       /* The internal representation of a chess move is in 0x88 format, and
        * not meant to be human-readable.  The code below converts the 0x88

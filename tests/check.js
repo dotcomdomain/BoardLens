@@ -79,3 +79,20 @@ assert.equal(
   2,
 );
 assert.equal(exchange.fen(), endExchange);
+
+// Nested legal probes must unwind even when the verification callback throws.
+const interrupted = new Chess(startExchange);
+assert.throws(
+  () =>
+    successor(interrupted, seen, () => {
+      throw Error("verification interrupted");
+    }),
+  /verification interrupted/,
+);
+assert.equal(interrupted.fen(), startExchange);
+assert.deepEqual(interrupted.history(), []);
+const promoted = new Chess("7k/P7/8/8/8/8/8/7K w - - 0 1");
+const promotedTarget = new Chess(promoted.fen());
+assert(promotedTarget.move("a8=Q+"));
+assert.equal(successor(promoted, layout(promotedTarget))[0].san, "a8=Q+");
+assert.equal(promoted.fen(), promotedTarget.fen());

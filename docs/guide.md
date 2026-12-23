@@ -86,3 +86,19 @@ BoardLens is distributed under GPLv3, see assets/GPL.txt. Stockfish.js by Nathan
 ## Browser bot tests
 
 See [the bot test guide](../tests/bots/README.md) for automated practice matches, arrow decoding and offline replay. The runner stays separate from the Android APK.
+
+## Measuring board recognition
+
+Run the test suite first to render the boards, then run these commands from the repository root.
+
+```sh
+baseline=$(mktemp -d)
+git archive v1.8.5 assets/chess.js assets/vision.js | tar -x -C "$baseline"
+node tests/compare-vision.js "$baseline/assets"
+node tests/performance.js "$baseline/assets"
+node tests/performance.js
+```
+
+The comparison checks grid coordinates and sample values for 30 rendered boards, then checks legal moves and resulting FENs from six deterministic games. The timing script reports the median of seven batches after two warmups. Grid search covers five themes in both orientations. Tracking and move tests use the opening position, e4 and e5, plus a separate rejected exchange. Move times include undoing the moves to restore the test position.
+
+These timings exclude screen capture, JPEG decoding, motion settling, engine search and drawing. Device-specific measurements are needed for overall latency and battery use. Stockfish search limits and image quality are unchanged.

@@ -48,6 +48,14 @@ public class Lens extends Service {
   Engine engine;
   Handler sampler;
   Image held;
+  private final FramePixels pixels = new FramePixels();
+  private Bitmap crop;
+  private static final class JpegBuffer extends ByteArrayOutputStream {
+    String encoded() {
+      return Base64.encodeToString(buf, 0, count, Base64.NO_WRAP);
+    }
+  }
+  private final JpegBuffer jpeg = new JpegBuffer();
   final Motion motion = new Motion();
   volatile Rect region;
   volatile boolean[] arrowMask;
@@ -287,20 +295,15 @@ public class Lens extends Service {
         return;
       }
       int w = area.width(), h = area.height();
-      java.nio.ByteBuffer packed = java.nio.ByteBuffer.allocate(w * h * 4);
-      for (int row = area.top; row < area.bottom; row++) {
-        int pos = row * stride + area.left * 4;
-        buf.limit(pos + w * 4);
-        buf.position(pos);
-        packed.put(buf);
+      if (crop == null || crop.getWidth() != w || crop.getHeight() != h) {
+        if (crop != null) crop.recycle();
+        crop = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
       }
-      packed.flip();
-      Bitmap crop = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-      crop.copyPixelsFromBuffer(packed);
-      ByteArrayOutputStream out = new ByteArrayOutputStream();
-      crop.compress(Bitmap.CompressFormat.JPEG, 90, out);
-      crop.recycle();
-      String data = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+      crop.copyPixelsFromBuffer(pixels.crop(buf, stride, area.left, area.top, w, h));
+      jpeg.reset();
+      if (!crop.compress(Bitmap.CompressFormat.JPEG, 90, jpeg))
+        throw new IOException("Screen encoding failed");
+      String data = jpeg.encoded();
       int version = epoch;
       ready = false;
       main.post(
@@ -765,6 +768,7 @@ public class Lens extends Service {
     running = false;
     synchronized (this) {
       dead = true;
+      if (crop != null) crop.recycle();
       if (held != null) held.close();
     }
     if (power != null) power.removeThermalStatusListener(listener);

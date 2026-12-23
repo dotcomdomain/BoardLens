@@ -640,8 +640,8 @@ function frame(jpeg, x, y, cropped, epoch, enabled) {
   img.onload = () => {
     if (epoch !== generation) return;
     try {
-      canvas.width = img.width;
-      canvas.height = img.height;
+      if (canvas.width !== img.width) canvas.width = img.width;
+      if (canvas.height !== img.height) canvas.height = img.height;
       ctx.drawImage(img, 0, 0);
       processImage(
         ctx.getImageData(0, 0, img.width, img.height),
@@ -661,7 +661,7 @@ function frame(jpeg, x, y, cropped, epoch, enabled) {
 }
 function start() {
   logEvent("session", {
-    version: "1.8.5",
+    version: "1.8.6",
     checkpoint: !!saved,
     custom: !!cfg.fen,
     side: cfg.side,

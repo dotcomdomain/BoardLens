@@ -348,7 +348,7 @@ public class Main extends Activity {
                     return;
                   }
                   String header =
-                      "BoardLens 1.8.5 | Android API "
+                      "BoardLens 1.8.6 | Android API "
                           + Build.VERSION.SDK_INT
                           + (req == 13
                               ? " | Failed scans JSON array | screen cells in row order from top"

@@ -22,7 +22,8 @@ node tests/check.js
 node tests/overlay.js
 ./native.sh host
 mkdir -p out/harness
-java -m jdk.compiler/com.sun.tools.javac.Main -d out/harness Engine.java Motion.java CorePlan.java tests/CoreCheck.java tests/Harness.java tests/Flicker.java Hud.java tests/DrawCheck.java Diagnostics.java tests/LogCheck.java
+java -m jdk.compiler/com.sun.tools.javac.Main -d out/harness FramePixels.java tests/FrameCheck.java Engine.java Motion.java CorePlan.java tests/CoreCheck.java tests/Harness.java tests/Flicker.java Hud.java tests/DrawCheck.java Diagnostics.java tests/LogCheck.java
+java -ea -cp out/harness org.boardlens.app.FrameCheck
 java -ea -cp out/harness org.boardlens.app.LogCheck
 java -Djava.awt.headless=true -ea -cp out/harness org.boardlens.app.DrawCheck
 java -ea -cp out/harness org.boardlens.app.Flicker
