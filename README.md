@@ -2,7 +2,7 @@
 
 Study a chess position without switching apps. BoardLens reads a flat 2D board on your Android screen and draws Stockfish 19 suggestions over the pieces. The arrows let taps and drags pass through to the board underneath.
 
-**[Download for ARM64 phones](https://github.com/dotcomdomain/BoardLens/releases/latest/download/BoardLens-arm64.apk)** · [All releases](https://github.com/dotcomdomain/BoardLens/releases) · [User guide](docs/guide.md) · [Build from source](#build-from-source)
+**[Download for ARM64 phones](https://raw.githubusercontent.com/dotcomdomain/BoardLens/downloads/BoardLens-arm64.apk)** · [All releases](https://github.com/dotcomdomain/BoardLens/releases) · [User guide](docs/guide.md) · [Build from source](#build-from-source)
 
 <p align="center">
   <img src="docs/images/overlay.png" width="32%" alt="Overlay settings with two move arrows and a detailed evaluation panel">
@@ -18,8 +18,8 @@ Use Android 10 or newer with an up-to-date Android System WebView. Both packages
 
 | Device | Download |
 | --- | --- |
-| Most modern Android phones and tablets | [ARM64 APK](https://github.com/dotcomdomain/BoardLens/releases/latest/download/BoardLens-arm64.apk) |
-| x86-64 emulators or ARM64 devices | [Combined APK](https://github.com/dotcomdomain/BoardLens/releases/latest/download/BoardLens.apk) |
+| Most modern Android phones and tablets | [ARM64 APK](https://raw.githubusercontent.com/dotcomdomain/BoardLens/downloads/BoardLens-arm64.apk) |
+| x86-64 emulators or ARM64 devices | [Combined APK](https://raw.githubusercontent.com/dotcomdomain/BoardLens/downloads/BoardLens.apk) |
 
 Open the APK on your device. If Android prompts you, allow your browser or file manager to install it. These builds use a development signing key.
 
