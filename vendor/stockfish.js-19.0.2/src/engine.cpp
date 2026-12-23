@@ -98,7 +98,9 @@ Engine::Engine(std::optional<std::filesystem::path> path) :
       }));
 
     options.add(  //
-      "Hash", Option(16, 1, MaxHashMB, [this](const Option& o) {
+      // BoardLens: default to the 8 MB the app uses, so startup never zeroes
+      // a 16 MB table only to shrink it right away.
+      "Hash", Option(8, 1, MaxHashMB, [this](const Option& o) {
           set_tt_size(o);
           return std::nullopt;
       }));

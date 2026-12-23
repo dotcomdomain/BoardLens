@@ -13,9 +13,8 @@ win.Controls = {
   correct: (...args) => (state.corrected = args),
   exportHistory: () => (state.exportHistory = true),
   clearHistory: () => (state.clearHistory = true),
-  preview: (...args) => {
+  requestPreview: (...args) => {
     state.preview = args;
-    return "test";
   },
   read: () => JSON.stringify(state),
   save: (k, v) => (state[k] = v),
@@ -28,7 +27,8 @@ win.Controls = {
 win.eval(
   ["chess", "recovery", "settings"]
     .map((f) => fs.readFileSync("assets/" + f + ".js", "utf8"))
-    .join("\n;\n") + "\nwindow.syncStatus=syncStatus",
+    .join("\n;\n") +
+    "\nwindow.syncStatus=syncStatus;window.showPreview=showPreview",
 );
 const click = (label) => {
   const candidates = [...doc.querySelectorAll("button")].filter(
@@ -180,6 +180,11 @@ assert.deepEqual(state.corrected, [
 click("Export scans");
 click("Delete scans");
 assert(state.exportHistory && state.clearHistory);
+win.showPreview("abc");
+assert(find("example").src.endsWith("base64,abc"));
+const launchNode = find("launch").firstChild;
+move("count", 2);
+assert.equal(find("launch").firstChild, launchNode, "unchanged launch markup is reused");
 console.log(
   "Editor validation, corrections and independent history controls passed",
 );

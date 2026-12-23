@@ -638,7 +638,12 @@ clear.onclick = () => {
 };
 if (fen.value) details.open = true;
 let previewRank = 0,
-  previewKey = "";
+  previewKey = "",
+  launchHtml = "";
+// Called by the app when a preview finishes rendering off the page thread.
+function showPreview(data) {
+  $("example").src = "data:image/png;base64," + data;
+}
 $("preview").onclick = () => {
   previewRank = (previewRank + 1) % Math.min(3, settings.lines);
   refresh();
@@ -672,7 +677,7 @@ function refresh() {
   ];
   if (bridge && previewKey !== args.join()) {
     previewKey = args.join();
-    $("example").src = "data:image/png;base64," + bridge.preview(...args);
+    bridge.requestPreview(...args);
   }
   placement.hidden = !!bar;
   barOrientation.hidden = !!bar || !settings.floating;
@@ -708,7 +713,7 @@ function refresh() {
   launch.classList.toggle("stop", active);
   launch.disabled = !active && !!msg;
   launch.style.opacity = launch.disabled ? 0.5 : 1;
-  launch.innerHTML =
+  const html =
     svg(
       active
         ? '<rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/>'
@@ -719,6 +724,8 @@ function refresh() {
       : allowed
         ? "Start overlay"
         : "Allow overlay access");
+  // Rebuilding the SVG markup on every slider tick forces needless layout.
+  if (html !== launchHtml) launch.innerHTML = launchHtml = html;
   $("pill").textContent = active ? "On" : "Off";
   $("pill").classList.toggle("active", active);
   $("note").textContent = active
