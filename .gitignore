@@ -1,0 +1,13 @@
+/out/
+*.apk
+*.idsig
+*.jks
+*.keystore
+*.pem
+*.log
+.env*
+local.properties
+__pycache__/
+node_modules/
+.DS_Store
+/vendor/*/examples/

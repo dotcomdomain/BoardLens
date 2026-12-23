@@ -1,0 +1,676 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none';style-src 'unsafe-inline';script-src 'self' file:;img-src data:"
+    />
+    <title>BoardLens</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #101118;
+        --panel: #1b1d28;
+        --muted: #acb1c3;
+        --text: #f5f6ff;
+        --mint: #80efc6;
+        --line: #303340;
+        --soft: #292c3b;
+      }
+      * {
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          15px/1.4 system-ui,
+          sans-serif;
+      }
+      button,
+      input,
+      textarea {
+        color: inherit;
+        font: inherit;
+      }
+      button {
+        border: 0;
+        background: transparent;
+        cursor: pointer;
+        font-weight: 600;
+        padding: 0;
+        touch-action: manipulation;
+      }
+      button:active {
+        opacity: 0.75;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      #app {
+        max-width: 620px;
+        margin: auto;
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+        height: 100dvh;
+        padding: 0 18px;
+      }
+      header,
+      .row,
+      nav,
+      .segments,
+      .pill,
+      .action {
+        display: flex;
+        align-items: center;
+      }
+      header {
+        height: 74px;
+        flex: none;
+        gap: 10px;
+      }
+      #logo {
+        width: 38px;
+        height: 38px;
+      }
+      h1 {
+        font-size: 23px;
+        letter-spacing: -0.8px;
+        margin: 0;
+        font-weight: 700;
+      }
+      #help {
+        margin-left: auto;
+        width: 44px;
+        height: 44px;
+        display: grid;
+        place-items: center;
+        color: var(--muted);
+      }
+      #help svg {
+        width: 23px;
+        height: 23px;
+      }
+      nav {
+        position: relative;
+        border-bottom: 1px solid var(--line);
+        flex: none;
+      }
+      nav button {
+        font-size: 14px;
+        color: var(--muted);
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        height: 46px;
+        border-bottom: 3px solid transparent;
+      }
+      nav button[aria-pressed="true"] {
+        color: var(--mint);
+      }
+      nav::after {
+        content: "";
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        width: calc(100% / 3);
+        height: 3px;
+        background: var(--mint);
+        pointer-events: none;
+        transform: translateX(var(--offset, 0%));
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        #app:not(.dragging) nav::after,
+        #app:not(.dragging) #pager {
+          transition: transform 220ms cubic-bezier(0.2, 0.75, 0.2, 1);
+        }
+      }
+      nav,
+      main {
+        touch-action: pan-y pinch-zoom;
+      }
+      nav svg {
+        width: 18px;
+        height: 18px;
+      }
+      main {
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+        overflow: clip;
+      }
+      #pager {
+        height: 100%;
+        display: flex;
+      }
+      #pager > section {
+        flex: 0 0 100%;
+        min-width: 0;
+        overflow: hidden auto;
+        scrollbar-width: none;
+        padding: 18px 0 10px;
+      }
+      #pager > section::-webkit-scrollbar {
+        display: none;
+      }
+      .pill {
+        font-size: 11px;
+        line-height: 22px;
+        border-radius: 20px;
+        padding: 0 9px;
+        gap: 6px;
+        color: #bdc1d2;
+        background: #252733;
+        font-weight: 600;
+      }
+      .pill:before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        border-radius: 100%;
+        background: currentColor;
+      }
+      .pill.active {
+        color: var(--mint);
+        background: #183931;
+      }
+      article {
+        padding: 0 16px;
+        background: var(--panel);
+        border: 1px solid #262936;
+        border-radius: 19px;
+        margin-bottom: 15px;
+      }
+      .item {
+        padding: 16px 0;
+      }
+      .item + .item {
+        border-top: 1px solid var(--line);
+      }
+      .row {
+        justify-content: space-between;
+        gap: 10px;
+      }
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h2 {
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 1.4px;
+        color: var(--muted);
+        margin: 20px 0 9px 5px;
+      }
+      section > h2:first-child {
+        margin-top: 0;
+      }
+      h3 {
+        font-weight: 600;
+        font-size: 16px;
+        letter-spacing: -0.25px;
+      }
+      p {
+        font-size: 13px;
+        line-height: 1.48;
+        color: var(--muted);
+        margin-top: 5px;
+      }
+      output {
+        color: var(--mint);
+        font-weight: 650;
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+      }
+      .segments {
+        margin-top: 13px;
+        padding: 4px;
+        background: #10121b;
+        border-radius: 13px;
+        gap: 3px;
+      }
+      .segments button {
+        color: var(--muted);
+        flex: 1;
+        border-radius: 10px;
+        min-height: 37px;
+        padding: 5px 2px;
+        font-size: 13px;
+      }
+      .segments button[aria-pressed="true"] {
+        background: #343848;
+        color: #fff;
+        box-shadow: 0 2px 5px #0003;
+      }
+      .switch {
+        width: 48px;
+        height: 28px;
+        background: #44495e;
+        border-radius: 25px;
+        padding: 4px;
+        flex: none;
+      }
+      .switch:before {
+        display: block;
+        content: "";
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: #fff;
+        transition: transform 0.16s;
+      }
+      .switch[aria-checked="true"] {
+        background: var(--mint);
+      }
+      .switch[aria-checked="true"]:before {
+        transform: translateX(20px);
+        background: #103b31;
+      }
+      input[type="range"] {
+        appearance: none;
+        -webkit-appearance: none;
+        display: block;
+        width: 100%;
+        margin: 6px 0 -7px;
+        height: 38px;
+        background: transparent;
+        touch-action: pan-y;
+      }
+      input[type="range"]::-webkit-slider-runnable-track {
+        height: 5px;
+        border-radius: 9px;
+        background: linear-gradient(
+          to right,
+          var(--mint) var(--progress),
+          #404457 var(--progress)
+        );
+      }
+      input[type="range"]::-webkit-slider-thumb {
+        appearance: none;
+        -webkit-appearance: none;
+        width: 20px;
+        height: 20px;
+        background: #f6fffb;
+        border-radius: 50%;
+        margin-top: -7.5px;
+        box-shadow: 0 1px 5px #0008;
+        border: 3px solid var(--mint);
+      }
+      input:disabled {
+        opacity: 0.4;
+      }
+      .scanControl {
+        width: 100%;
+        min-width: 0;
+        min-height: 46px;
+        padding: 8px;
+        margin-top: 8px;
+        color: var(--text);
+        background: #10121b;
+        border: 1px solid #45495d;
+        border-radius: 11px;
+        font: inherit;
+        font-size: 14px;
+        text-overflow: ellipsis;
+      }
+      .scanReason,
+      #scanError {
+        color: #ffcb83;
+      }
+      .scanEditor {
+        width: min(100%, 430px);
+        margin: 0 auto;
+      }
+      #scanBoard,
+      #scanPicker {
+        display: grid;
+        grid-template-columns: repeat(8, minmax(0, 1fr));
+        border-radius: 12px;
+        overflow: hidden;
+        margin-top: 12px;
+      }
+      #scanBoard {
+        aspect-ratio: 1;
+        grid-template-rows: repeat(8, 1fr);
+      }
+      #scanBoard button,
+      #scanPicker button {
+        position: relative;
+        display: grid;
+        place-items: center;
+        color: #101522;
+        font: normal clamp(21px, 7vw, 36px)/1 sans-serif;
+        background: #7588a2;
+      }
+      #scanBoard .pale {
+        background: #b6c9d9;
+      }
+      #scanBoard .ivory,
+      #scanPicker .ivory {
+        color: #fff;
+        -webkit-text-stroke: 0.75px #151c2a;
+        text-shadow: 0 2px 1px #10121b66;
+      }
+      #scanBoard .rank,
+      #scanBoard .file {
+        position: absolute;
+        font: bold 9px/1 system-ui;
+        color: #243148;
+        -webkit-text-stroke: 0;
+        text-shadow: none;
+      }
+      #scanBoard .rank {
+        left: 2px;
+        top: 2px;
+      }
+      #scanBoard .file {
+        right: 2px;
+        bottom: 2px;
+      }
+      #scanBoard .uncertain {
+        background: #efb566;
+      }
+      #scanBoard [aria-pressed="true"],
+      #scanPicker [aria-pressed="true"] {
+        box-shadow:
+          inset 0 0 0 3px var(--mint),
+          inset 0 0 0 4px #183931;
+      }
+      .scanEditor strong {
+        font-size: 13px;
+      }
+      #scanPicker {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 3px;
+        margin: 0;
+      }
+      #scanPicker button {
+        min-height: 45px;
+        border-radius: 5px;
+      }
+      #scanPicker button:last-child {
+        grid-column: 1/-1;
+        background: var(--soft);
+        color: var(--text);
+        font: 600 14px system-ui;
+      }
+      .scanOptions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        margin: 16px 0 10px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      #scanApply {
+        margin: 14px 0;
+      }
+      #scanApply:disabled {
+        opacity: 0.45;
+      }
+      .scanEditor .logActions {
+        border-top: 1px solid var(--line);
+      }
+      .logActions {
+        display: grid;
+        gap: 20px;
+        padding: 16px 0;
+      }
+      .logActions button {
+        min-height: 48px;
+        border-radius: 13px;
+      }
+      .logExport {
+        background: #183931;
+        color: var(--mint);
+      }
+      .logClear {
+        color: #ffb1ba;
+        border: 1px solid #623742;
+      }
+      #preview {
+        width: 100%;
+        display: block;
+        overflow: hidden;
+        border-radius: 18px;
+        background: #303b51;
+        border: 1px solid #43506b;
+      }
+      #example {
+        display: block;
+        width: 100%;
+        aspect-ratio: 432/184;
+      }
+      .previewTitle {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin: 0 4px 9px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .previewTitle strong {
+        text-transform: uppercase;
+        letter-spacing: 1.4px;
+      }
+      footer {
+        flex: none;
+        padding: 12px 0 14px;
+        border-top: 1px solid #262936;
+        background: var(--bg);
+      }
+      .action {
+        width: 100%;
+        min-height: 53px;
+        border-radius: 16px;
+        background: var(--mint);
+        color: #0b3026;
+        font-size: 16px;
+        gap: 9px;
+        justify-content: center;
+      }
+      .action.stop {
+        background: #472731;
+        color: #ffb6be;
+      }
+      .action svg {
+        width: 19px;
+        height: 19px;
+      }
+      #note {
+        text-align: center;
+        font-size: 12px;
+        margin-top: 8px;
+      }
+      textarea {
+        resize: vertical;
+        display: block;
+        width: 100%;
+        margin-top: 12px;
+        padding: 12px;
+        border: 1px solid #45495d;
+        border-radius: 10px;
+        background: #10121b;
+        font: 14px/1.45 monospace;
+      }
+      .link {
+        color: var(--mint);
+        font-size: 14px;
+        min-height: 40px;
+      }
+      details {
+        padding: 15px 0;
+      }
+      summary {
+        font-weight: 600;
+        cursor: pointer;
+      }
+      #guide {
+        position: fixed;
+        inset: 0;
+        background: #05070bbf;
+        display: flex;
+        align-items: end;
+        justify-content: center;
+        z-index: 5;
+      }
+      .sheet {
+        width: min(100%, 560px);
+        max-height: 90vh;
+        overflow: auto;
+        background: var(--panel);
+        border-radius: 24px 24px 0 0;
+        padding: 24px;
+      }
+      .sheet h3 {
+        margin-top: 14px;
+      }
+      .sheet p {
+        font-size: 14px;
+      }
+      .sheet button {
+        margin-top: 22px;
+      }
+      .hint {
+        border-radius: 13px;
+        padding: 12px 14px;
+        background: #203330;
+        color: #adead8;
+        margin-bottom: 14px;
+      }
+      .subtle {
+        font-size: 13px;
+        color: var(--muted);
+        margin: 4px 0 14px 4px;
+      }
+      @media (max-width: 355px) {
+        #app {
+          padding: 0 12px;
+        }
+        nav button {
+          gap: 4px;
+          font-size: 13px;
+        }
+        header {
+          gap: 6px;
+        }
+        h1 {
+          font-size: 20px;
+        }
+      }
+      @media (max-height: 520px) {
+        header,
+        #note {
+          display: none;
+        }
+        footer {
+          padding: 6px 0;
+        }
+        .action {
+          min-height: 42px;
+        }
+        nav button {
+          height: 36px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <header>
+        <svg id="logo" viewBox="0 0 44 44">
+          <rect width="44" height="44" rx="14" fill="#80efc6" />
+          <path
+            fill="#13352e"
+            fill-rule="evenodd"
+            d="M10 35h24v-3H10zM13 30c1-5 6-9 11-12l-11 4-3-4 10-9V5c11 5 14 11 12 25zM18 14h3v2h-3z"
+          />
+        </svg>
+        <h1>BoardLens</h1>
+        <span id="pill" class="pill">Off</span>
+        <button id="help" aria-label="How to use BoardLens">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+          >
+            <circle cx="12" cy="12" r="9.5" />
+            <path d="M9 9a3 3 0 1 1 5 2.2c-1.5 1-2 1.2-2 2.5M12 17v.1" />
+          </svg>
+        </button>
+      </header>
+      <nav aria-label="Settings"></nav>
+      <main>
+        <div id="pager">
+          <section id="overlay">
+            <div class="previewTitle">
+              <strong>Preview</strong><span>Tap to cycle sample moves</span>
+            </div>
+            <button id="preview" aria-label="Show next sample move">
+              <img
+                id="example"
+                alt="Example move panel, arrows and evaluation"
+              />
+            </button>
+            <div id="displaySettings"></div>
+          </section>
+          <section id="engine" inert></section>
+          <section id="board" inert></section>
+        </div>
+      </main>
+      <footer>
+        <button class="action" id="launch"></button>
+        <p id="note"></p>
+      </footer>
+    </div>
+    <div id="guide" hidden>
+      <div
+        class="sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Quick guide"
+      >
+        <h1>Using BoardLens</h1>
+        <h3>Start a session</h3>
+        <p>
+          Keep your pieces at the bottom of a 2D board. Allow BoardLens to
+          appear over other apps, then share the entire screen. Return to your
+          chess app. Screen frames stay on your phone.
+        </p>
+        <h3>Compare moves</h3>
+        <p>
+          Green shows the selected move. Gold and purple show the next two. Tap
+          the piece icon to fold or expand the panel. Tap the move to cycle.
+          Drag to reposition or hold and release to stop.
+        </p>
+        <h3>Adjust the bar</h3>
+        <p>
+          The bar stays inside both panel sizes by default. Choose Floating to
+          move it separately, tap to rotate, or drag the grip to resize.
+          Positive scores favor White. The bar always shows the best line.
+        </p>
+        <h3>Resume play</h3>
+        <p>
+          ≈ marks a position inferred from the board. Use an exact FEN if
+          castling or en passant rights matter. If recognition fails, show the
+          starting board to teach the piece style.
+        </p>
+        <p>Only use engine assistance where allowed.</p>
+        <button class="action" id="close">Got it</button>
+      </div>
+    </div>
+    <script src="chess.js"></script>
+    <script src="recovery.js"></script>
+    <script src="settings.js"></script>
+  </body>
+</html>
