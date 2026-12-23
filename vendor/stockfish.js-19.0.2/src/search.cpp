@@ -718,7 +718,10 @@ void Search::Worker::do_move(
     if (cpuBudget < 100 && (++pacingCounter & 127) == 0 && !threads.stop) {
         const auto used = micros(CLOCK_THREAD_CPUTIME_ID) - cpuStart;
         const auto wait = used * 100 / cpuBudget - (micros(CLOCK_MONOTONIC) - wallStart);
-        if (wait > 500)
+        // Sleep in multi-millisecond slices. Sub-millisecond run/sleep cycles
+        // wake the core ~1000 times a second and keep it out of deep idle
+        // states, costing power for the same CPU budget.
+        if (wait > 8000)
             usleep(static_cast<unsigned>(std::min<long long>(wait, 20000)));
         if (is_mainthread()) main_manager()->callsCnt = 0;
     }

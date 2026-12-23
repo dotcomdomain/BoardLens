@@ -205,7 +205,10 @@ function position() {
   logEvent("position", { fen: game.fen(), estimated, flip: model.flip });
   remember();
   cancel();
-  const limits = budget(),
+  // On the opponent's turn the search only feeds the score bar. Skip it when
+  // the bar is hidden, and otherwise compute a single line.
+  const mine = game.turn() === (model.flip ? "b" : "w"),
+    limits = mine ? budget() : { ...budget(), count: 1 },
     fen = game.fen();
   const key = JSON.stringify([fen, model.flip, limits]);
   if (game.game_over()) {
@@ -214,7 +217,9 @@ function position() {
       label: game.in_checkmate() ? "#" : "0",
       score: game.in_checkmate() ? (game.turn() === "w" ? -50 : 50) : 0,
     };
-  } else if (cache.has(key)) result = cache.get(key);
+  } else if (!mine && cfg.bar === 1)
+    result = { moves: [], stats: [], status: "Waiting" };
+  else if (cache.has(key)) result = cache.get(key);
   else if (heat >= 3) result = { status: "Cooling" };
   else {
     result = { status: "Thinking" };

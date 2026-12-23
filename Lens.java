@@ -24,12 +24,14 @@ public class Lens extends Service {
     Main.viewing = visible;
     Lens service = activeService;
     if (service == null) return;
-    for (View v : new View[] {service.arrows, service.rank, service.bar})
+    for (View v : new View[] {service.rank, service.bar})
       if (v != null) v.setVisibility(visible ? View.GONE : View.VISIBLE);
+    service.showArrows();
     if (!visible) {
       synchronized (service) {
         service.force = true;
         service.region = null;
+        service.wake();
       }
     }
   }
@@ -62,6 +64,7 @@ public class Lens extends Service {
             region = null;
             sampled = null;
             force = true;
+            wake();
           }
         }
         heat = level;
@@ -70,6 +73,22 @@ public class Lens extends Service {
           web.evaluateJavascript("window.thermal && thermal(" + level + ")", null);
       };
   boolean force;
+  // Full-screen discovery (JPEG encode, WebView decode, multi-scale grid
+  // search) is the most expensive path. When no board is on screen, back off
+  // instead of rerunning it after every settled screen change.
+  int misses;
+  long discoverAfter;
+
+  static long discoveryDelay(int misses) {
+    return misses < 2 ? 0 : Math.min(2000, 125L << (misses - 2));
+  }
+
+  // Look for the board on the next settled frame without waiting out the backoff.
+  synchronized void wake() {
+    misses = 0;
+    discoverAfter = 0;
+  }
+
   final Runnable sample =
       () -> {
         if (!dead && ready && heat < 3) capture();
@@ -161,6 +180,7 @@ public class Lens extends Service {
               main);
       arrows = new Arrows();
       add(arrows, -1, -1, 0, 0, true);
+      showArrows();
       detailed = prefs.getInt("compact", 0) == 0;
       horizontal = prefs.getInt("horizontal", 0) == 1;
       rank = new MovePanel();
@@ -261,7 +281,8 @@ public class Lens extends Service {
         return;
       }
       Rect roi = region;
-      boolean changed = force || roi != sampled;
+      boolean forced = force;
+      boolean changed = forced || roi != sampled;
       force = false;
       if (changed) {
         motion.reset();
@@ -282,6 +303,12 @@ public class Lens extends Service {
             area.height(),
             now,
             roi == null ? null : arrowMask);
+      // Keep draining frames and tracking motion during the backoff so the
+      // eventual scan uses the latest settled screen.
+      if (roi == null && !forced && now < discoverAfter && motion.pending()) {
+        schedule();
+        return;
+      }
       if (!motion.settled(now)) {
         if (motion.pending()) schedule();
         return;
@@ -385,6 +412,7 @@ public class Lens extends Service {
         if (version != epoch || dead) return;
         force = true;
         region(0, 0, 0, version);
+        wake();
       }
     }
 
@@ -400,6 +428,10 @@ public class Lens extends Service {
                     Math.min(fw, (int) Math.ceil(x + 8 * s)),
                     Math.min(fh, (int) Math.ceil(y + 8 * s)))
                 : null;
+        if (next == null) {
+          misses = Math.min(misses + 1, 6);
+          discoverAfter = SystemClock.elapsedRealtime() + discoveryDelay(misses);
+        } else wake();
         if (!java.util.Objects.equals(region, next)) {
           region = next;
           // held is the exact frame used to discover the board. Seed from
@@ -567,8 +599,19 @@ public class Lens extends Service {
       }
     }
     arrowMask = mask;
+    showArrows();
     arrows.invalidate();
     bar.invalidate();
+  }
+
+  // A visible full-screen translucent window costs compositor work on every
+  // frame of every app, even when it is blank. Detach its surface when empty.
+  void showArrows() {
+    if (arrows == null) return;
+    JSONArray a = lines();
+    boolean show = !Main.viewing && a != null && a.length() > 0;
+    int next = show ? View.VISIBLE : View.GONE;
+    if (arrows.getVisibility() != next) arrows.setVisibility(next);
   }
 
   void add(View v, int w, int h, int x, int y, boolean pass) {
@@ -660,6 +703,13 @@ public class Lens extends Service {
                       refresh();
                     } else if (state != null && state.optString("status").equals("Check board"))
                       web.evaluateJavascript("rescan()", null);
+                    else if (state != null && state.optString("status").equals("Find board")) {
+                      synchronized (Lens.this) {
+                        force = true;
+                        wake();
+                      }
+                      sampler.post(sample);
+                    }
                   }
                   break;
               }
@@ -732,6 +782,7 @@ public class Lens extends Service {
     region = null;
     sampled = null;
     motion.reset();
+    wake();
     width = m.widthPixels;
     height = m.heightPixels;
     fw = Math.round(width * Math.min(1f, 640f / Math.min(width, height)));
