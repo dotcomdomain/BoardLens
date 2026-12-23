@@ -13,9 +13,8 @@ win.Controls = {
   correct: (...args) => (state.corrected = args),
   exportHistory: () => (state.exportHistory = true),
   clearHistory: () => (state.clearHistory = true),
-  preview: (...args) => {
+  requestPreview: (...args) => {
     state.preview = args;
-    return "test";
   },
   read: () => JSON.stringify(state),
   save: (k, v) => (state[k] = v),
@@ -29,7 +28,8 @@ win.Controls = {
 win.eval(
   ["chess", "recovery", "settings"]
     .map((f) => fs.readFileSync("assets/" + f + ".js", "utf8"))
-    .join("\n;\n") + "\nwindow.syncStatus=syncStatus",
+    .join("\n;\n") +
+    "\nwindow.syncStatus=syncStatus;window.showPreview=showPreview",
 );
 const click = (label) => {
   const candidates = [...doc.querySelectorAll("button")].filter(
@@ -70,7 +70,10 @@ Object.defineProperty(find("pager"), "clientWidth", { value: 400 });
 touch(main, "touchstart", 300, 100);
 touch(main, "touchmove", 100, 100);
 assert.equal(find("pager").style.transform, "translateX(-50%)");
-assert.equal(doc.querySelector("nav").style.getPropertyValue("--offset"), "50%");
+assert.equal(
+  doc.querySelector("nav").style.getPropertyValue("--offset"),
+  "50%",
+);
 active("Overlay");
 touch(main, "touchmove", 260, 100);
 assert.equal(find("pager").style.transform, "translateX(-10%)");
@@ -190,6 +193,19 @@ assert.deepEqual(state.corrected, [
 click("Export scans");
 click("Delete scans");
 assert(state.exportHistory && state.clearHistory);
+const priorId = state.preview[8];
+find("preview").click();
+assert(state.preview[8] > priorId);
+win.showPreview(state.preview[8], "abc");
+win.showPreview(priorId, "stale");
+assert(find("example").src.endsWith("base64,abc"));
+const launchNode = find("launch").firstChild;
+move("count", 2);
+assert.equal(
+  find("launch").firstChild,
+  launchNode,
+  "unchanged launch markup is reused",
+);
 console.log(
   "Editor validation, corrections and independent history controls passed",
 );

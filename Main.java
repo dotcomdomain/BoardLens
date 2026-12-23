@@ -56,9 +56,70 @@ public class Main extends Activity {
     if (code == 9) startCapture();
   }
 
+  // Preview rendering and PNG encoding take tens of milliseconds. Run them off
+  // the page's JavaScript thread so slider drags stay smooth, draw only the
+  // newest request, and reuse one bitmap instead of allocating per change.
+  private HandlerThread previewThread;
+  private Handler previewHandler;
+  private Object[] previewRequest;
+  private android.graphics.Bitmap previewImage;
+  private android.graphics.Canvas previewCanvas;
+  private final CanvasHud previewInk = new CanvasHud();
+  private final java.io.ByteArrayOutputStream previewBytes = new java.io.ByteArrayOutputStream();
+
+  private final Runnable renderPreview =
+      new Runnable() {
+        public void run() {
+          Object[] a;
+          synchronized (Main.this) {
+            a = previewRequest;
+            previewRequest = null;
+          }
+          if (a == null) return;
+          if (previewImage == null) {
+            previewImage =
+                android.graphics.Bitmap.createBitmap(
+                    864, 368, android.graphics.Bitmap.Config.ARGB_8888);
+            previewCanvas = new android.graphics.Canvas(previewImage);
+          }
+          previewImage.eraseColor(0);
+          previewCanvas.save();
+          previewCanvas.scale(2, 2);
+          previewInk
+              .on(previewCanvas)
+              .preview(
+                  (Boolean) a[0],
+                  (Boolean) a[1],
+                  (Boolean) a[2],
+                  (Integer) a[3],
+                  (Integer) a[4],
+                  (Integer) a[5],
+                  (Integer) a[6],
+                  (Boolean) a[7]);
+          previewCanvas.restore();
+          synchronized (Main.this) {
+            // A pending request already has a runnable. Skip encoding this obsolete image.
+            if (previewHandler == null || previewRequest != null) return;
+          }
+          previewBytes.reset();
+          previewImage.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, previewBytes);
+          String data =
+              android.util.Base64.encodeToString(
+                  previewBytes.toByteArray(), android.util.Base64.NO_WRAP);
+          synchronized (Main.this) {
+            if (previewHandler == null || previewRequest != null) return;
+          }
+          ui.post(
+              () -> {
+                if (page != null)
+                  page.evaluateJavascript("showPreview(" + a[8] + ",'" + data + "')", null);
+              });
+        }
+      };
+
   class Controls {
     @JavascriptInterface
-    public String preview(
+    public void requestPreview(
         boolean full,
         boolean bar,
         boolean horizontal,
@@ -66,18 +127,19 @@ public class Main extends Activity {
         int moves,
         int depth,
         int selected,
-        boolean floating) {
-      android.graphics.Bitmap image =
-          android.graphics.Bitmap.createBitmap(864, 368, android.graphics.Bitmap.Config.ARGB_8888);
-      android.graphics.Canvas c = new android.graphics.Canvas(image);
-      c.scale(2, 2);
-      new CanvasHud()
-          .on(c)
-          .preview(full, bar, horizontal, arrows, moves, depth, selected, floating);
-      java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
-      image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, bytes);
-      image.recycle();
-      return android.util.Base64.encodeToString(bytes.toByteArray(), android.util.Base64.NO_WRAP);
+        boolean floating,
+        int requestId) {
+      synchronized (Main.this) {
+        if (previewHandler == null) return;
+        // Only the empty-to-pending transition schedules work. While queued,
+        // replace the arguments in place so a slider drag cannot build a backlog.
+        boolean enqueue = previewRequest == null;
+        previewRequest =
+            new Object[] {
+              full, bar, horizontal, arrows, moves, depth, selected, floating, requestId
+            };
+        if (enqueue) previewHandler.post(renderPreview);
+      }
     }
 
     @JavascriptInterface
@@ -263,6 +325,9 @@ public class Main extends Activity {
       finish();
       return;
     }
+    previewThread = new HandlerThread("preview");
+    previewThread.start();
+    previewHandler = new Handler(previewThread.getLooper());
     page = new WebView(this);
     page.setBackgroundColor(0xff101118);
     android.widget.FrameLayout surface = new android.widget.FrameLayout(this);
@@ -337,6 +402,22 @@ public class Main extends Activity {
       page.destroy();
       page = null;
     }
+    synchronized (this) {
+      previewHandler = null;
+      previewRequest = null;
+    }
+    if (previewThread != null) {
+      HandlerThread thread = previewThread;
+      previewThread = null;
+      // Release the bitmap on its own thread once any render in progress ends.
+      new Handler(thread.getLooper())
+          .post(
+              () -> {
+                if (previewImage != null) previewImage.recycle();
+                previewImage = null;
+                thread.quit();
+              });
+    }
     super.onDestroy();
   }
 
@@ -360,7 +441,7 @@ public class Main extends Activity {
                     return;
                   }
                   String header =
-                      "BoardLens 1.8.9 | Android API "
+                      "BoardLens 1.8.10 | Android API "
                           + Build.VERSION.SDK_INT
                           + (req == 13
                               ? " | Failed scans JSON array | screen cells in row order from top"

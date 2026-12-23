@@ -39,6 +39,7 @@ function feed(n = 0, flip = 0) {
 function handshake(id) {
   api.engineMessage("uciok", id);
   assert.equal(commands.at(-1), "isready");
+  assert(!commands.some((line) => line.startsWith("setoption name Hash ")));
   api.engineMessage("readyok", id);
   assert.equal(ready.at(-1), epoch);
 }

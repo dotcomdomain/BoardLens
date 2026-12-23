@@ -249,7 +249,7 @@ function engineMessage(data, id = cfg.engineId) {
   if (id !== cfg.engineId) return;
   if (data === "failed") return status("Engine error");
   if (data === "uciok") {
-    Lens.command("setoption name Hash value 8");
+    // The bundled engine starts with 8 MiB. Reapplying Hash reallocates it.
     Lens.command("isready");
   } else if (data === "readyok") {
     engineReady = true;
@@ -670,7 +670,7 @@ function frame(jpeg, x, y, cropped, epoch, enabled) {
 }
 function start() {
   logEvent("session", {
-    version: "1.8.9",
+    version: "1.8.10",
     checkpoint: !!saved,
     custom: !!cfg.fen,
     side: cfg.side,
