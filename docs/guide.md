@@ -81,7 +81,7 @@ The packaged weights in assets/weights.js are ready to use. Run OPENBLAS_NUM_THR
 
 ## License
 
-BoardLens is distributed under GPLv3, see assets/GPL.txt. Stockfish.js by Nathan Rugg and contributors is based on Stockfish by T. Romstad, M. Costalba, J. Kiiski, G. Linscott and contributors. The native build uses modified source in vendor/stockfish.js-19.0.2 (https://github.com/nmrugg/stockfish.js/tree/v19.0.2). BoardLens changes in main.cpp, search.cpp and engine.cpp fix the native entry point and add the CpuBudget UCI option. The native.sh script compiles these sources. Its lite net by Chris Bao is nn-61e7af4bb97d.nnue, also provided there. chess.js 0.10.3 is bundled under the BSD license reproduced in assets/chess-license.txt. Provide the source archive alongside any APK redistribution.
+BoardLens is distributed under GPLv3, see assets/GPL.txt. Stockfish.js by Nathan Rugg and contributors is based on Stockfish by T. Romstad, M. Costalba, J. Kiiski, G. Linscott and contributors. The native build uses modified source in vendor/stockfish.js-19.0.2 (https://github.com/nmrugg/stockfish.js/tree/v19.0.2). BoardLens changes in main.cpp, search.cpp, engine.cpp and history.h fix the native entry point, add the CpuBudget UCI option, default the hash to 8 MB and shrink the pawn history table to 2048 entries per worker. The native.sh script compiles these sources. Its lite net by Chris Bao is nn-61e7af4bb97d.nnue, also provided there. chess.js 0.10.3 is bundled under the BSD license reproduced in assets/chess-license.txt. Provide the source archive alongside any APK redistribution.
 
 ## Browser bot tests
 
