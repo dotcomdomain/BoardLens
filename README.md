@@ -28,7 +28,7 @@ Open the APK on your device. If Android prompts you, allow your browser or file 
 1. Open a puzzle, saved game or practice board. Keep the whole board visible with your pieces at the bottom.
 2. In BoardLens, grant **Allow overlay access** and tap **Start overlay**. Choose the entire screen when Android asks what to share.
 3. Return to the board. Drag the panel away from the squares and tap the displayed move to cycle through suggestions.
-4. To change settings mid-session, open BoardLens, adjust the controls and tap **Return to board**. Screen sharing stays active.
+4. To change settings mid-session, open BoardLens, adjust the controls and switch back to your chess app. Screen sharing stays active.
 5. To end capture, long-press and release the panel or tap **Stop overlay** in BoardLens.
 
 Use BoardLens only where engine assistance is allowed. Keep it off during games against other people.

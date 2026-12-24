@@ -718,8 +718,6 @@ function refresh() {
   const launch = $("launch");
   launch.classList.toggle("stop", active);
   launch.disabled = !active && !!msg;
-  $("returnBoard").hidden = !active;
-  $("returnBoard").disabled = !!msg;
   const html =
     svg(
       active
@@ -736,7 +734,7 @@ function refresh() {
   $("pill").textContent = active ? "On" : "Off";
   $("pill").classList.toggle("active", active);
   $("note").textContent = active
-    ? msg || "Changes apply when you return to the board."
+    ? msg || "Switch back to your chess app to apply changes."
     : msg ||
       (!allowed
         ? "Allow BoardLens to appear over other apps."
@@ -756,7 +754,6 @@ function syncStatus(on, granted, horizontal, compact = settings.compact) {
   settings.compact = compact;
   refresh();
 }
-$("returnBoard").onclick = () => bridge?.returnToBoard();
 $("launch").onclick = () => bridge?.toggle();
 $("help").onclick = () => {
   $("guide").hidden = false;

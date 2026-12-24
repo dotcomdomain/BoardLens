@@ -670,7 +670,7 @@ function frame(jpeg, x, y, cropped, epoch, enabled) {
 }
 function start() {
   logEvent("session", {
-    version: "1.8.10",
+    version: "1.8.11",
     checkpoint: !!saved,
     custom: !!cfg.fen,
     side: cfg.side,

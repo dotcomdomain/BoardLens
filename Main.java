@@ -297,14 +297,6 @@ public class Main extends Activity {
     }
 
     @JavascriptInterface
-    public void returnToBoard() {
-      ui.post(
-          () -> {
-            if (Lens.running && !isFinishing() && !isDestroyed()) moveTaskToBack(true);
-          });
-    }
-
-    @JavascriptInterface
     public void toggle() {
       ui.post(
           () -> {
@@ -441,7 +433,7 @@ public class Main extends Activity {
                     return;
                   }
                   String header =
-                      "BoardLens 1.8.10 | Android API "
+                      "BoardLens 1.8.11 | Android API "
                           + Build.VERSION.SDK_INT
                           + (req == 13
                               ? " | Failed scans JSON array | screen cells in row order from top"
