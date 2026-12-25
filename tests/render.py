@@ -2,17 +2,23 @@ import io,sys,cairosvg
 from PIL import Image
 for theme in ['cburnett','merida','chessnut','pirouetti','alpha']:
  for flip in [False,True]:
-  for phase in range(3):
+  cases = [(False, phase) for phase in range(3)]
+  # Thin white pawns nearly disappear against light green in the Black view.
+  if flip and theme == 'pirouetti':
+   cases.extend([(True, 0), (True, 1)])
+  for green, phase in cases:
    b=list('rnbqkbnr'+'p'*8+' '*32+'P'*8+'RNBQKBNR')
    if phase>=1:b[52],b[36]=' ','P'
    if phase>=2:b[12],b[28]=' ','p'
-   s=74 if flip else 80
-   im=Image.new('RGB',(640,1250),'#242429')
+   s=78 if green else 74 if flip else 80
+   im=Image.new('RGB',(624,624) if green else (640,1250),'#242429')
    for i,p in enumerate(b[::-1] if flip else b):
     x,y=i%8,i//8
     u,v=320-4*s+x*s,301+y*s
-    color=['#f0d9b5','#b58863'][(x+y)%2]
-    if phase and (63-i if flip else i) in ([36,52] if phase==1 else [12,28]):color='#c5cc51'
+    if green:u,v=x*s,y*s
+    palette = ['#eeeed2','#769656','#f5f682','#b9ca43'] if green else ['#f0d9b5','#b58863','#c5cc51','#c5cc51']
+    highlighted = phase and (63-i if flip else i) in ([36,52] if phase==1 else [12,28])
+    color = palette[(x+y)%2 + (2 if highlighted else 0)]
     im.paste(color,(u,v,u+s,v+s))
     if p!=' ':
      name=theme+('w' if p.isupper() else 'b')+p.upper()
@@ -20,4 +26,4 @@ for theme in ['cburnett','merida','chessnut','pirouetti','alpha']:
      im.paste(pic,(u,v),pic)
    buf=io.BytesIO()
    im.save(buf,'JPEG',quality=90)
-   open('/tmp/'+theme+str(int(flip))+str(phase),'wb').write(Image.open(buf).convert('RGBA').tobytes())
+   open('/tmp/'+('bl-green-black' if green else theme+str(int(flip)))+str(phase),'wb').write(Image.open(buf).convert('RGBA').tobytes())

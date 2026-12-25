@@ -573,6 +573,7 @@ function processImage(im, x = 0, y = 0, cropped = false) {
     return status("Find board");
   }
   const obs = observe(im, found);
+  confirmFaintPieces(im, found, obs, bank, !cropped || !model);
   const correction = Lens.correction?.();
   if (correction) {
     if (applyCorrection(correction, im, found, obs)) return;
@@ -670,7 +671,7 @@ function frame(jpeg, x, y, cropped, epoch, enabled) {
 }
 function start() {
   logEvent("session", {
-    version: "1.8.11",
+    version: "1.8.12",
     checkpoint: !!saved,
     custom: !!cfg.fen,
     side: cfg.side,

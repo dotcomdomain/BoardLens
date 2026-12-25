@@ -36,6 +36,26 @@ function glyph(im, g, n) {
     }
   return features;
 }
+// Thin, bright pieces can fall just below the normal occupancy cutoff.
+// Require shape evidence before counting them. Once calibrated, the local
+// templates handle repeated observations without running the classifier.
+function confirmFaintPieces(im, g, obs, bank, acquiring) {
+  for (let i = 0; i < obs.length; i++) {
+    const [ink, dark, light] = obs[i];
+    if (ink < 0.1 || ink >= 0.17 || light < ink * 0.85) continue;
+    const x = glyph(im, g, i);
+    let code = matchGlyph(x, bank);
+    if (acquiring && (!code || code !== code.toUpperCase())) {
+      const detail = {};
+      code = predictGlyph(x, detail);
+      if (detail.confidence < 0.9) continue;
+    }
+    if (!code || code !== code.toUpperCase()) continue;
+    // Preserve the measured light/dark ratio for nearest-sample matching.
+    const coverage = 44 / 256;
+    obs[i] = [coverage, (dark * coverage) / ink, (light * coverage) / ink];
+  }
+}
 function glyphs(im, g, obs) {
   return obs.map((p, i) => (p[0] < 0.17 ? null : glyph(im, g, i)));
 }

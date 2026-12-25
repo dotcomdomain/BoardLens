@@ -290,3 +290,18 @@ for (const flip of [false, true]) {
 console.log(
   "Automatic failure history, expired corrections and live corrected searches passed",
 );
+
+// Auto as Black with a new game after a previously saved White-side position.
+// White has already played e4 before the first full scan.
+for (const checkpoint of [undefined, learned]) {
+  const black = session({ checkpoint });
+  black.feed({
+    width: 624,
+    height: 624,
+    data: fs.readFileSync("/tmp/bl-green-black1"),
+  });
+  assert.equal(black.result.flip, true);
+  assert.equal(black.result.estimated, false);
+  assert.equal(black.fen(), "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1");
+}
+console.log("Black cold start and side switch after 1.e4 passed");

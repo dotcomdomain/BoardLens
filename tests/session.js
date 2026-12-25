@@ -1,6 +1,7 @@
 const fs = require("fs"),
   cp = require("child_process"),
   assert = require("node:assert/strict");
+const black = process.argv.includes("--black");
 const hiddenBar = process.argv.includes("--hidden-bar");
 const expectedSearches = hiddenBar ? 2 : 3;
 const server = cp.spawn("java", [
@@ -20,6 +21,12 @@ const timeout = setTimeout(() => {
 }, 20000);
 const document = { createElement: () => ({ getContext: () => ({}) }) };
 function image(i) {
+  if (black)
+    return {
+      width: 624,
+      height: 624,
+      data: fs.readFileSync("/tmp/bl-green-black" + i),
+    };
   return {
     width: 640,
     height: 1250,
@@ -56,6 +63,27 @@ const Lens = {
       assert(Number.isFinite(line.score));
       assert(line.depth > 0 && line.nodes > 0 && line.nps > 0);
       assert(line.san.length > 0 && line.san.length <= 4);
+    }
+    if (black) {
+      assert.equal(last.flip, true);
+      assert.equal(last.estimated, false);
+      if (step === 0) {
+        assert.equal(last.status, "Waiting");
+        assert.equal(last.moves.length, 0);
+        assert.equal(searches, hiddenBar ? 0 : 1);
+        step++;
+        setImmediate(() => api.processImage(image(1), 0, 0, true));
+      } else {
+        assert.equal(last.moves.length, 5);
+        assert(last.moves.every((move) => /^[a-h][78]/.test(move)));
+        assert.equal(searches, hiddenBar ? 1 : 2);
+        clearTimeout(timeout);
+        server.stdin.end();
+        console.log(
+          "Black auto-detection, waiting for White and ranked Black replies passed",
+        );
+      }
+      return;
     }
     if (step === 1 && hiddenBar) {
       assert.equal(last.status, "Waiting");
@@ -139,7 +167,7 @@ require("readline")
   .on("line", (batch) => {
     const lines = batch.split("|");
     if (batch.startsWith("info ")) {
-      const expectedLines = step === 1 ? 1 : 5;
+      const expectedLines = step === (black ? 0 : 1) ? 1 : 5;
       assert.equal(lines.length, expectedLines + 1);
       assert(lines.at(-1).startsWith("bestmove "));
       for (let i = 0; i < expectedLines; i++)

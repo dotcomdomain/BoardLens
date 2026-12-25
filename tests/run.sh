@@ -31,3 +31,5 @@ java -ea -cp out/harness org.boardlens.app.CoreCheck
 node tests/live-settings.js
 node tests/session.js
 node tests/session.js --hidden-bar
+node tests/session.js --black
+node tests/session.js --black --hidden-bar
