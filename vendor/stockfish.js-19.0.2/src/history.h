@@ -35,7 +35,9 @@
 
 namespace Stockfish {
 
-constexpr int PAWN_HISTORY_BASE_SIZE   = 8192;  // has to be a power of 2
+// BoardLens: upstream uses 8192 entries per thread (16 MB). 2048 saves 12 MB
+// per worker with no measurable change in move quality at phone search depths.
+constexpr int PAWN_HISTORY_BASE_SIZE   = 2048;  // has to be a power of 2
 constexpr int UINT_16_HISTORY_SIZE     = std::numeric_limits<u16>::max() + 1;
 constexpr int CORRHIST_BASE_SIZE       = UINT_16_HISTORY_SIZE;
 constexpr int CORRECTION_HISTORY_LIMIT = 1024;
