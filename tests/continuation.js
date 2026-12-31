@@ -61,3 +61,23 @@ assert.equal(
 console.log(
   "Promoted queen, uncertain bishop, illegal changes and promotion picker checks passed",
 );
+
+// The sampler can skip several moves while animations keep resetting its timer.
+for (const moves of [
+  ["e4", "e5", "Nf3"],
+  ["e4", "e5", "Nf3", "Nc6"],
+  ["e4", "e5", "Nf3", "Nc6", "Bb5", "a6"],
+  ["e4", "d5", "exd5"],
+  ["e4", "c5", "Nf3", "d6", "d4", "cxd4"],
+]) {
+  const board = new Chess();
+  const fen = board.fen();
+  for (const m of moves) assert(board.move(m));
+  const observed = readings(board, "a2", "P", 1);
+  const recovered = verifiedContinuation(fen, observed);
+  assert(recovered, moves.join(" "));
+  // A different order may have the same layout and different move counters.
+  assert.deepEqual(recovered.split(" ").slice(0, 3), board.fen().split(" ").slice(0, 3));
+  assert.equal(recovered.split(" ")[5], board.fen().split(" ")[5]);
+}
+console.log("Legal premove bursts, captures and turn recovery passed");

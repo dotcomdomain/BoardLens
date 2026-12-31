@@ -196,7 +196,7 @@ function thermal(level) {
 }
 function cancel() {
   queued = null;
-  if (busy) {
+  if (busy && !search.cancelled) {
     search.cancelled = true;
     Lens.command("stop");
   }
@@ -383,7 +383,7 @@ function remember() {
   saved = next;
   if (!cfg.forget) Lens.remember(JSON.stringify(next), generation);
 }
-function acquire(im, found, obs) {
+function acquire(im, found, obs, trackingOnly = false) {
   rejection = "";
   const cells = glyphs(im, found, obs);
   function accept(fen, flip, guess = false, reuse = false) {
@@ -409,6 +409,31 @@ function acquire(im, found, obs) {
     position();
     return true;
   }
+  const anchor = confirmed || saved;
+  function continueFromAnchor() {
+    if (!anchor || (cfg.side && anchor.flip !== (cfg.side === 2))) return false;
+    const ordered = anchor.flip ? cells.slice().reverse() : cells;
+    const readings = ordered.map((x, i) => {
+      if (!x) return null;
+      const d = {
+        template: checkedTemplate(x, bank, obs[anchor.flip ? 63 - i : i]),
+      };
+      if (!d.template) d.accepted = predictGlyph(x, d);
+      return d;
+    });
+    const details = {};
+    const fen = verifiedContinuation(anchor.fen, readings, details);
+    if (!fen) return false;
+    return accept(
+      fen,
+      anchor.flip,
+      anchor.estimated || !!details.burst,
+      Object.keys(bank).length > 0,
+    );
+  }
+  // A burst can skip several plies in a single settled frame. Try the
+  // existing board crop before falling back to full-screen discovery.
+  if (trackingOnly) return continueFromAnchor();
   // Prefer the exact game state, retaining castling, en passant, clocks and turn.
   if (saved) {
     const previous = new Chess();
@@ -441,24 +466,7 @@ function acquire(im, found, obs) {
   }
   // Keep the established orientation through retries and temporary loss
   // of the grid. A verified opening or explicit side change still wins.
-  const anchor = confirmed || saved;
-  if (anchor && (!cfg.side || anchor.flip === (cfg.side === 2))) {
-    const ordered = anchor.flip ? cells.slice().reverse() : cells;
-    const readings = ordered.map((x, i) => {
-      if (!x) return null;
-      const d = {
-        template: checkedTemplate(x, bank, obs[anchor.flip ? 63 - i : i]),
-      };
-      if (!d.template) d.accepted = predictGlyph(x, d);
-      return d;
-    });
-    const fen = verifiedContinuation(anchor.fen, readings);
-    if (
-      fen &&
-      accept(fen, anchor.flip, anchor.estimated, Object.keys(bank).length > 0)
-    )
-      return true;
-  }
+  if (continueFromAnchor()) return true;
   // A rejected checkpoint must not veto a valid independent reading.
   // Keep explicit FEN constraints on both paths.
   if (recover(bank)) return true;
@@ -633,6 +641,7 @@ function processImage(im, x = 0, y = 0, cropped = false) {
     model.previous = current;
     position();
   } else {
+    if (acquire(im, found, obs, true)) return;
     cancel();
     logRejected(im, found, obs, null, "no matching legal move");
     status("Check board");
@@ -671,7 +680,7 @@ function frame(jpeg, x, y, cropped, epoch, enabled) {
 }
 function start() {
   logEvent("session", {
-    version: "1.8.13",
+    version: "1.8.14",
     checkpoint: !!saved,
     custom: !!cfg.fen,
     side: cfg.side,

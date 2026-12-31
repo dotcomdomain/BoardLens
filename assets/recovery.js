@@ -8,11 +8,13 @@ function identities(game) {
     .join("");
 }
 function glyph(im, g, n) {
-  const { width, data } = im;
+  const { width, height, data } = im;
+  // Grid refinement allows a two-pixel overhang at a screen edge.
+  // An out-of-bounds sample would turn the whole glyph into NaNs.
   const at = (u, v) =>
     4 *
-    (Math.floor(g.x + ((n % 8) + u) * g.s) +
-      width * Math.floor(g.y + ((n >> 3) + v) * g.s));
+    (Math.max(0, Math.min(width - 1, Math.floor(g.x + ((n % 8) + u) * g.s))) +
+      width * Math.max(0, Math.min(height - 1, Math.floor(g.y + ((n >> 3) + v) * g.s))));
   const edge = [];
   for (const a of [0.055, 0.945])
     for (const b of [0.15, 0.3, 0.5, 0.7, 0.85]) edge.push(at(a, b), at(b, a));
@@ -195,7 +197,7 @@ function identify(cells, bank, obs) {
 
 // A weak label can confirm a piece already on its square, but must not create
 // a new piece. Require the complete board to match a legal continuation.
-function verifiedContinuation(fen, readings) {
+function verifiedContinuation(fen, readings, details = {}) {
   const previous = new Chess();
   if (!previous.load(fen)) return null;
   const before = identities(previous);
@@ -237,7 +239,58 @@ function verifiedContinuation(fen, readings) {
   const seen = pieces.replace(/./g, (c) =>
     c === "." ? "-" : c === c.toUpperCase() ? "w" : "b",
   );
-  if (!successor(previous, seen, (next) => identities(next) === pieces))
-    return null;
-  return identities(previous) === pieces ? previous.fen() : null;
+  if (successor(previous, seen, (next) => identities(next) === pieces))
+    return identities(previous) === pieces ? previous.fen() : null;
+  const recovered = burstContinuation(previous, before, pieces, seen);
+  if (!recovered) return null;
+  details.burst = true;
+  // Different legal move orders can reach the same visible layout.
+  // Never infer an en passant target from an unknown last move.
+  const fields = recovered.split(" ");
+  fields[3] = "-";
+  return fields.join(" ");
+}
+
+// Only called on recovery. Search shortest lines first, from changed squares
+// only. Permit intermediate landings for exchanges and repeated piece moves.
+// The visit budget covers all depths, including unsuccessful probes.
+function burstContinuation(board, before, pieces, seen) {
+  const changes = difference(before, pieces);
+  if (changes < 3 || changes > 16) return null;
+  // Each missing destination needs a move of its color. Castling can
+  // supply two destinations in one move. Prune before generating replies.
+  function reachable(current, left) {
+    let white = 0, black = 0;
+    for (let i = 0; i < 64; i++) {
+      if (current[i] === pieces[i]) continue;
+      if (seen[i] === "w") white++;
+      if (seen[i] === "b") black++;
+    }
+    if (current[60] === "K" && (pieces[58] === "K" || pieces[62] === "K")) white--;
+    if (current[4] === "k" && (pieces[2] === "k" || pieces[6] === "k")) black--;
+    const half = left >> 1;
+    const extra = left & 1;
+    return board.turn() === "w"
+      ? white <= half + extra && black <= half
+      : black <= half + extra && white <= half;
+  }
+  let budget = 768, result = null;
+  function probe(left, current, delta) {
+    if (!reachable(current, left)) return;
+    board.visitChanged(seen, () => {
+      if (--budget <= 0) return true;
+      const after = identities(board);
+      const remaining = difference(after, pieces);
+      if (!remaining) {
+        result = board.fen();
+        return true;
+      }
+      if (left > 1 && remaining <= delta)
+        probe(left - 1, after, remaining);
+      return !!result || budget <= 0;
+    });
+  }
+  for (let depth = 3; depth <= 6 && !result && budget > 0; depth++)
+    probe(depth, before, changes);
+  return result;
 }

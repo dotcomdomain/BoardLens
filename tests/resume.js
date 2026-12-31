@@ -7,7 +7,7 @@ const create = new Function(
   "Lens",
   "document",
   source +
-    '\nreturn {game,processImage,identities,rescan,disableNet(){predictGlyph=()=>{throw Error("unexpected neural inference")}}}',
+    '\nreturn {game,processImage,identities,rescan,engineMessage,disableNet(){predictGlyph=()=>{throw Error("unexpected neural inference")}}}',
 );
 function session(cfg = {}, fast = false) {
   const state = {
@@ -39,8 +39,10 @@ function session(cfg = {}, fast = false) {
   );
   if (fast) api.disableNet();
   state.feed = (im, cropped = false) =>
-    api.processImage(im, 0, cropped && im.height === 640 ? 301 : 0, cropped);
+    api.processImage(im, cropped && im.width === 592 ? 24 : 0,
+      cropped && [592, 640].includes(im.height) ? 301 : 0, cropped);
   state.retry = api.rescan;
+  state.reply = api.engineMessage;
   state.fen = () => api.game.fen();
   state.saved = () => state.writes.at(-1);
   return state;
@@ -305,3 +307,43 @@ for (const checkpoint of [undefined, learned]) {
   assert.equal(black.fen(), "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1");
 }
 console.log("Black cold start and side switch after 1.e4 passed");
+
+for (const flip of [0, 1]) {
+  const snapshot = (n) => {
+    const full = fs.readFileSync("/tmp/cburnett" + flip + n);
+    const width = flip ? 592 : 640;
+    const data = Buffer.alloc(width * width * 4);
+    for (let y = 0; y < width; y++) {
+      const start = ((301 + y) * 640 + (flip ? 24 : 0)) * 4;
+      full.copy(data, y * width * 4, start, start + width * 4);
+    }
+    return { width, height: width, data };
+  };
+  for (const sequence of [[3, 6], [4], [6]]) {
+    const live = session();
+    live.feed({ ...image(0), data: fs.readFileSync("/tmp/cburnett" + flip + "0") });
+    const reference = new (require("../assets/chess").Chess)();
+    let ply = 0;
+    for (const target of sequence) {
+      while (ply < target)
+        reference.move(["e4", "e5", "Nf3", "Nc6", "Bb5", "a6"][ply++]);
+      live.feed(snapshot(target), true);
+      assert.notEqual(live.result.status, "Check board");
+      assert.equal(JSON.parse(live.saved()).flip, !!flip);
+      assert.deepEqual(live.fen().split(" ").slice(0, 3), reference.fen().split(" ").slice(0, 3));
+      assert.equal(live.failures.length, 0);
+      assert.equal(live.fen().split(" ")[3], "-");
+      assert.equal(JSON.parse(live.saved()).estimated, true);
+    }
+    // No engine reply until all snapshots have arrived. Only the newest
+    // position should run once the cancelled opening search finishes.
+    assert.equal(live.commands.filter((c) => c === "stop").length, 1);
+    live.reply("bestmove e2e4");
+    assert.equal(live.result.status, "Thinking");
+    assert.equal(live.commands.at(-2), "position fen " + live.fen());
+    assert.equal(live.commands.filter((c) => c.startsWith("go ")).length, 2);
+    live.reply("bestmove " + (ply === 4 ? "f1b5" : "b5a4"));
+    assert.deepEqual(live.result.moves, flip ? [] : [ply === 4 ? "f1b5" : "b5a4"]);
+  }
+}
+console.log("Cropped premove bursts recovered without refresh in both orientations");
